@@ -8,8 +8,8 @@ import { setAuthSession, vaultFetch } from "../lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("andrew@vault.dev");
-  const [password, setPassword] = useState("vault123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,32 +29,6 @@ export default function LoginPage() {
       router.push(res.user.onboarded ? "/dashboard" : "/onboarding");
     } catch (err: any) {
       setError(err.message || "Unable to sign in");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const quickSwitch = async (handle: string, userEmail: string) => {
-    setLoading(true);
-    setError(null);
-    setEmail(userEmail);
-    setPassword("vault123");
-    try {
-      const res = await vaultFetch<{
-        user: { handle: string };
-        token?: string;
-      }>("/auth/session/", {
-        method: "POST",
-        body: JSON.stringify({
-          action: "login",
-          email: userEmail,
-          password: "vault123",
-        }),
-      });
-      setAuthSession(res.user.handle, res.token);
-      router.push("/dashboard");
-    } catch (err: any) {
-      setError(err.message || "Quick sign-in failed");
     } finally {
       setLoading(false);
     }
@@ -128,51 +102,6 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
-
-          {/* Instant Role Testing Switcher */}
-          <div className="mt-6 border-t border-line pt-5">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ink-2">
-              Instant Demo Accounts (Password: vault123)
-            </p>
-            <div className="mt-2.5 space-y-2">
-              <button
-                type="button"
-                onClick={() => quickSwitch("andrew", "andrew@vault.dev")}
-                className="flex w-full items-center justify-between rounded-md border border-line bg-surface px-3 py-2 text-left text-xs transition-colors hover:border-accent"
-              >
-                <div>
-                  <span className="font-medium text-ink">
-                    Andrew Musili (@andrew)
-                  </span>
-                  <span className="block text-[11px] text-ink-2">
-                    Project Owner · Full control & approves production proposals
-                  </span>
-                </div>
-                <span className="rounded bg-accent/15 px-2 py-0.5 font-mono text-[10px] text-accent">
-                  Owner →
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => quickSwitch("kofi", "kofi@vault.dev")}
-                className="flex w-full items-center justify-between rounded-md border border-line bg-surface px-3 py-2 text-left text-xs transition-colors hover:border-warn"
-              >
-                <div>
-                  <span className="font-medium text-ink">
-                    Kofi Mensah (@kofi)
-                  </span>
-                  <span className="block text-[11px] text-ink-2">
-                    Collaborator · Direct edit on dev, requires Andrew&apos;s
-                    approval on prod
-                  </span>
-                </div>
-                <span className="rounded bg-warn/15 px-2 py-0.5 font-mono text-[10px] text-warn">
-                  Collaborator →
-                </span>
-              </button>
-            </div>
-          </div>
 
           <p className="mt-6 text-center text-xs text-ink-2">
             Don&apos;t have an account?{" "}

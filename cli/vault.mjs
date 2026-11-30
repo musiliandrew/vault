@@ -63,8 +63,12 @@ async function main() {
   const cmd = args[0] || "help";
 
   if (cmd === "login") {
-    const handle = args[1] || "andrew";
-    const password = args[2] || "vault123";
+    const handle = args[1];
+    const password = args[2];
+    if (!handle || !password) {
+      console.error("Usage: vault login <email_or_handle> <password>");
+      process.exit(1);
+    }
     const res = await apiRequest("/auth/session/", {
       method: "POST",
       body: JSON.stringify({ action: "login", email: handle, password }),

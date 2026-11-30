@@ -223,7 +223,7 @@ export default function ProjectMembersPermissionsPage({
                   Direct Edit (can change with NO owner approval)
                 </option>
                 <option value="PROPOSE_ONLY">
-                  Propose Changes (Andrew must allow first)
+                  Propose Changes (Owner must allow first)
                 </option>
                 <option value="NONE">Read / Pull Only</option>
               </select>
@@ -238,7 +238,7 @@ export default function ProjectMembersPermissionsPage({
                 className="mt-1.5 w-full rounded border border-line bg-bg-2 px-3 py-1.5 font-mono text-xs text-ink"
               >
                 <option value="PROPOSE_ONLY">
-                  Propose Changes (Andrew must allow before live)
+                  Propose Changes (Owner must allow before live)
                 </option>
                 <option value="DIRECT_EDIT">
                   Direct Edit (can change with NO owner approval)
@@ -392,7 +392,7 @@ export default function ProjectMembersPermissionsPage({
                                   Direct Edit (No Approval)
                                 </option>
                                 <option value="PROPOSE_ONLY">
-                                  Propose (Andrew Allows)
+                                  Propose (Owner Allows)
                                 </option>
                                 <option value="NONE">Read Only</option>
                               </select>

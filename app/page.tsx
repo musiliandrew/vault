@@ -265,25 +265,25 @@ export default function Home() {
               <div className="rounded-md border border-line bg-bg p-4 font-mono text-xs">
                 <div className="flex items-center justify-between border-b border-line pb-2 text-ink-2">
                   <span>quantiq-api · collaborator rules</span>
-                  <span className="text-accent">Owner: andrew</span>
+                  <span className="text-accent">Owner: alex</span>
                 </div>
                 <div className="mt-2.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-ink">kofi → development</span>
+                    <span className="text-ink">maya → development</span>
                     <span className="rounded bg-ok/15 px-2 py-0.5 text-[11px] text-ok">
                       Direct edit (no approval)
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-ink">kofi → staging</span>
+                    <span className="text-ink">maya → staging</span>
                     <span className="rounded bg-ok/15 px-2 py-0.5 text-[11px] text-ok">
                       Direct edit (no approval)
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-ink">kofi → production</span>
+                    <span className="text-ink">maya → production</span>
                     <span className="rounded bg-warn/15 px-2 py-0.5 text-[11px] text-warn">
-                      Requires Andrew&apos;s approval
+                      Requires owner approval
                     </span>
                   </div>
                 </div>
@@ -342,7 +342,7 @@ export default function Home() {
               <Cmd>npm install -g @vault/cli</Cmd>
               <Cmd>vault login</Cmd>
               <Out>
-                <span className="text-ok">✓</span> Authenticated as andrew
+                <span className="text-ok">✓</span> Authenticated as alex
                 (personal workspace)
               </Out>
               <Cmd>vault init</Cmd>

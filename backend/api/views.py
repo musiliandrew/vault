@@ -1,9 +1,9 @@
 """
 Django REST Framework API endpoints for .vault:
-- Auth & Demo Persona Switcher (Andrew Owner vs. Kofi Collaborator vs. Amara Admin)
+- Auth & Session management (register, login, logout, password reset)
 - Onboarding & Workspace/Project CRUD
 - Environment variables (masked list, audited secret reveal, code-editor batch save)
-- Revision publishing vs. Collaborator ChangeProposal routing (Andrew's approval gate)
+- Revision publishing vs. Collaborator ChangeProposal routing (Owner approval gate)
 - Immutable revision history, side-by-side diffs & non-destructive rollback
 - Cross-environment promotion (dev -> staging -> prod)
 - Project member permissions matrix (toggle collaborator between Direct Edit and Owner Approval)
@@ -104,13 +104,14 @@ def get_current_actor(request: Request) -> User:
     actor_header = (
         request.headers.get("X-Vault-User")
         or request.query_params.get("actor")
-        or "andrew"
     )
-    user = (
-        User.objects.filter(handle=actor_header).first()
-        or User.objects.filter(email=actor_header).first()
-        or User.objects.filter(handle="andrew").first()
-    )
+    if actor_header:
+        user = (
+            User.objects.filter(handle=actor_header).first()
+            or User.objects.filter(email=actor_header).first()
+        )
+    else:
+        user = User.objects.first()
     return user
 
 
@@ -874,8 +875,8 @@ def environment_detail_view(request: Request, project_key: str, env_slug: str):
     GET: Returns masked variables (or revealed if ?reveal=true and authorized), revision history,
          pending proposals, and the active user's effective permission (DIRECT_EDIT vs. PROPOSE_ONLY).
     POST: Saves variable changes.
-          - If user's write_mode == DIRECT_EDIT (e.g., Andrew Owner, or Kofi on development), immediately publishes vN+1.
-          - If user's write_mode == PROPOSE_ONLY (e.g., Kofi on production), creates a ChangeProposal waiting for Andrew to allow!
+          - If user's write_mode == DIRECT_EDIT, immediately publishes vN+1.
+          - If user's write_mode == PROPOSE_ONLY, creates a ChangeProposal waiting for owner approval.
     """
     actor = get_current_actor(request)
     project = _resolve_project(project_key, actor)
@@ -1420,7 +1421,7 @@ def environment_promote_view(request: Request, project_key: str):
 @api_view(["POST"])
 def proposal_review_view(request: Request, project_key: str, proposal_id: str):
     """
-    Allows the Project Owner/Admin (Andrew) to Approve or Reject a collaborator's pending ChangeProposal.
+    Allows the Project Owner/Admin to Approve or Reject a collaborator's pending ChangeProposal.
     """
     actor = get_current_actor(request)
     project = _resolve_project(project_key, actor)
@@ -1463,10 +1464,10 @@ def proposal_review_view(request: Request, project_key: str, proposal_id: str):
 def project_members_permissions_view(request: Request, project_key: str):
     """
     Manages the Solo-to-Collaborative workflow:
-    - POST: Andrew invites a person (by email/handle/name) and sets their initial role & per-environment write mode
-            (Direct Edit vs. Requires Andrew's Approval).
-    - PATCH: Andrew toggles a collaborator's per-environment `read_access` or `write_mode` (`DIRECT_EDIT` vs. `PROPOSE_ONLY`).
-    - DELETE: Andrew revokes a collaborator's membership.
+    - POST: Owner invites a person (by email/handle/name) and sets their initial role & per-environment write mode
+            (Direct Edit vs. Requires Owner Approval).
+    - PATCH: Owner toggles a collaborator's per-environment `read_access` or `write_mode` (`DIRECT_EDIT` vs. `PROPOSE_ONLY`).
+    - DELETE: Owner revokes a collaborator's membership.
     """
     actor = get_current_actor(request)
     project = _resolve_project(project_key, actor)
@@ -1514,7 +1515,7 @@ def project_members_permissions_view(request: Request, project_key: str):
                 name=name or handle.capitalize(),
                 onboarded=True,
             )
-            user.set_password("vault123")
+            user.set_password(secrets.token_urlsafe(32))
             user.save()
 
         WorkspaceMember.objects.get_or_create(

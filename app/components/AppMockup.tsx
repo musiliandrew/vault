@@ -78,29 +78,29 @@ const envConfigs: Record<
       {
         id: "v12",
         msg: "Updated DATABASE_POOL_SIZE",
-        who: "kofi",
-        approvedBy: "andrew",
+        who: "maya",
+        approvedBy: "alex",
         when: "2m ago",
         diff: [
           {
             t: "~",
             k: "DATABASE_POOL_SIZE",
             v: "changed (10 → 20)",
-            note: "Approved by andrew",
+            note: "Approved by alex",
           },
         ],
       },
       {
         id: "v11",
         msg: "Added REDIS_URL",
-        who: "andrew",
+        who: "alex",
         when: "1h ago",
         diff: [{ t: "+", k: "REDIS_URL", v: "••••••••••••" }],
       },
       {
         id: "v10",
         msg: "Production configuration saved",
-        who: "andrew",
+        who: "alex",
         when: "yesterday",
         diff: [
           { t: "+", k: "STRIPE_SECRET_KEY", v: "••••••••••••" },
@@ -151,14 +151,14 @@ const envConfigs: Record<
       {
         id: "v19",
         msg: "Synced REDIS_URL from development",
-        who: "kofi",
+        who: "maya",
         when: "14m ago",
         diff: [{ t: "+", k: "REDIS_URL", v: "••••••••••••" }],
       },
       {
         id: "v18",
         msg: "Rotated test Stripe key",
-        who: "andrew",
+        who: "alex",
         when: "5h ago",
         diff: [{ t: "~", k: "STRIPE_SECRET_KEY", v: "changed" }],
       },
@@ -205,20 +205,20 @@ const envConfigs: Record<
       {
         id: "v34",
         msg: "Added local REDIS_URL",
-        who: "kofi",
+        who: "maya",
         when: "Just now",
         diff: [{ t: "+", k: "REDIS_URL", v: "••••••••••••" }],
       },
       {
         id: "v33",
         msg: "Updated local Stripe test key",
-        who: "andrew",
+        who: "alex",
         when: "1d ago",
         diff: [{ t: "~", k: "STRIPE_SECRET_KEY", v: "changed" }],
       },
     ],
     activity: [
-      "Added local REDIS_URL (direct edit by kofi)",
+      "Added local REDIS_URL (direct edit by maya)",
       "Updated local Stripe test key",
       "Development configuration saved",
     ],
@@ -250,7 +250,7 @@ export function AppMockup() {
   const [search, setSearch] = useState("");
   const [rollbackNotice, setRollbackNotice] = useState<string | null>(null);
   const [pendingProposalApproved, setPendingProposalApproved] = useState(false);
-  const [kofiProdMode, setKofiProdMode] = useState<
+  const [collabProdMode, setCollabProdMode] = useState<
     "Owner approval" | "Direct edit"
   >("Owner approval");
 
@@ -293,22 +293,22 @@ export function AppMockup() {
 
   const collaborators: Collaborator[] = [
     {
-      name: "Andrew Musili",
-      handle: "andrew",
+      name: "Alex Rivera",
+      handle: "alex",
       role: "Owner",
       devMode: "Direct edit",
       prodMode: "Direct edit",
     },
     {
-      name: "Kofi Mensah",
-      handle: "kofi",
+      name: "Maya Lin",
+      handle: "maya",
       role: "Collaborator",
       devMode: "Direct edit",
-      prodMode: kofiProdMode,
+      prodMode: collabProdMode,
     },
     {
-      name: "Amara Okafor",
-      handle: "amara",
+      name: "Sam Chen",
+      handle: "sam",
       role: "Collaborator",
       devMode: "Direct edit",
       prodMode: "Owner approval",
@@ -494,18 +494,18 @@ export function AppMockup() {
             </div>
           )}
 
-          {/* Pending Approval Banner (Andrew's owner control over collaborator proposals) */}
+          {/* Pending Approval Banner (Owner control over collaborator proposals) */}
           {!pendingProposalApproved && env === "production" && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-warn" />
                 <span>
-                  <strong className="font-mono text-ink">kofi</strong> proposed{" "}
+                  <strong className="font-mono text-ink">maya</strong> proposed{" "}
                   <code className="rounded bg-bg px-1 py-0.5 font-mono text-[11px] text-warn">
                     + OPENAI_API_KEY
                   </code>{" "}
                   to <strong className="font-mono">production</strong> (requires
-                  Andrew&apos;s approval)
+                  owner approval)
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -523,7 +523,7 @@ export function AppMockup() {
           {pendingProposalApproved && env === "production" && (
             <div className="mb-3 flex items-center justify-between rounded-md border border-ok/40 bg-ok/10 px-3 py-2 font-mono text-xs text-ok">
               <span>
-                ✓ Andrew approved Kofi&apos;s proposal — published immutable
+                ✓ Owner approved Maya&apos;s proposal — published immutable
                 revision v13 (+ OPENAI_API_KEY)
               </span>
               <button
@@ -675,7 +675,7 @@ export function AppMockup() {
                       Project Access & Approval Rules
                     </h4>
                     <p className="mt-0.5 text-xs text-ink-2">
-                      Andrew (Owner) controls whether each collaborator can edit
+                      Project Owner controls whether each collaborator can edit
                       directly or requires approval before changes go live.
                     </p>
                   </div>
@@ -707,25 +707,25 @@ export function AppMockup() {
                         {c.devMode}
                       </span>
                       <div>
-                        {c.handle === "kofi" ? (
+                        {c.handle === "maya" ? (
                           <button
                             type="button"
                             onClick={() =>
-                              setKofiProdMode((m) =>
+                              setCollabProdMode((m) =>
                                 m === "Owner approval"
                                   ? "Direct edit"
                                   : "Owner approval"
                               )
                             }
                             className={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors ${
-                              kofiProdMode === "Owner approval"
+                              collabProdMode === "Owner approval"
                                 ? "border-warn/40 bg-warn/10 text-warn"
                                 : "border-ok/40 bg-ok/10 text-ok"
                             }`}
-                            title="Click to toggle Kofi's production permission"
+                            title="Click to toggle Maya's production permission"
                           >
-                            {kofiProdMode === "Owner approval"
-                              ? "Requires Andrew's approval ↻"
+                            {collabProdMode === "Owner approval"
+                              ? "Requires owner approval ↻"
                               : "Direct edit (no approval) ↻"}
                           </button>
                         ) : (
@@ -738,8 +738,8 @@ export function AppMockup() {
                   ))}
                 </div>
                 <p className="mt-2 font-mono text-[11px] text-ink-2">
-                  Tip: Click Kofi&apos;s production rule above to toggle between{" "}
-                  <span className="text-warn">Requires Andrew&apos;s approval</span>{" "}
+                  Tip: Click Maya&apos;s production rule above to toggle between{" "}
+                  <span className="text-warn">Requires owner approval</span>{" "}
                   and <span className="text-ok">Direct edit</span>.
                 </p>
               </div>

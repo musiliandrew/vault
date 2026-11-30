@@ -51,7 +51,7 @@
 .
 ├── app/                                # Next.js 16 App Router Frontend
 │   ├── components/                     # Logo, Nav, interactive AppMockup
-│   ├── login/                          # Sign in + instant demo role switcher
+│   ├── login/                          # Sign in to your workspace
 │   ├── register/                       # Account registration (clean workspace)
 │   ├── forgot-password/                # Password reset flow
 │   ├── onboarding/                     # 5-step guided workspace & project setup
@@ -114,29 +114,29 @@ npm run dev
 ```
 
 Open **[http://localhost:3000](http://localhost:3000)** in your browser:
-- Create a fresh, empty personal account at **[http://localhost:3000/register](http://localhost:3000/register)**, or
-- Sign in at **[http://localhost:3000/login](http://localhost:3000/login)** (or use the instant demo accounts `@andrew` Owner / `@kofi` Collaborator to test the collaborative approval workflow).
+- Create a personal account at **[http://localhost:3000/register](http://localhost:3000/register)**, or
+- Sign in at **[http://localhost:3000/login](http://localhost:3000/login)**.
 
 ### 3. Use the `@vault/cli` From Your Terminal
 
 ```bash
 # Authenticate with the Django backend
-node cli/vault.mjs login andrew
+node cli/vault.mjs login <email_or_handle> <password>
 
 # List environments and revision status
-node cli/vault.mjs env list quantiq-api
+node cli/vault.mjs env list <project-slug>
 
 # Pull decrypted environment variables
-node cli/vault.mjs pull quantiq-api development
+node cli/vault.mjs pull <project-slug> development
 
 # Push a variable update (creates a revision or submits an approval proposal)
-node cli/vault.mjs push quantiq-api development REDIS_CACHE_TTL=3600
+node cli/vault.mjs push <project-slug> development REDIS_CACHE_TTL=3600
 
 # Compare two revisions using zero-plaintext HMAC fingerprints
-node cli/vault.mjs diff quantiq-api production 10 12
+node cli/vault.mjs diff <project-slug> production 10 12
 
 # Roll back non-destructively to a previous snapshot (mints a new revision)
-node cli/vault.mjs rollback quantiq-api production 11
+node cli/vault.mjs rollback <project-slug> production 11
 ```
 
 ---
@@ -153,4 +153,4 @@ node cli/vault.mjs rollback quantiq-api production 11
 
 ## License
 
-MIT © [Andrew Musili](https://github.com/musiliandrew)
+MIT License

@@ -366,7 +366,7 @@ export default function EnvironmentWorkspacePage({
               {isDirectEdit
                 ? `Direct Edit (@${actor.handle})`
                 : isProposeOnly
-                ? `Requires Andrew's Approval (@${actor.handle})`
+                ? `Requires Owner Approval (@${actor.handle})`
                 : `Metadata Only (@${actor.handle})`}
             </span>
           </div>
@@ -438,7 +438,7 @@ export default function EnvironmentWorkspacePage({
             <span className="font-mono text-[11px] text-ink-2">
               {isOwnerOrAdmin
                 ? "You have Owner/Admin authority to approve or reject"
-                : "Awaiting project owner (@andrew) approval"}
+                : "Awaiting project owner approval"}
             </span>
           </div>
           {pendingProposals.map((cp: any) => (
@@ -493,7 +493,7 @@ export default function EnvironmentWorkspacePage({
                 </div>
               ) : (
                 <span className="font-mono text-xs text-warn">
-                  Switch to @andrew in sidebar to approve →
+                  Awaiting project owner approval →
                 </span>
               )}
             </div>
@@ -539,7 +539,7 @@ export default function EnvironmentWorkspacePage({
                 ? `Save as immutable revision v${
                     environment.current_revision_number + 1
                   }`
-                : "Submit Change Proposal to Andrew →"}
+                : "Submit Change Proposal to Owner →"}
             </button>
           </div>
         </div>
@@ -670,7 +670,7 @@ export default function EnvironmentWorkspacePage({
                       </div>
 
                       <div className="hidden truncate font-mono text-[11px] text-ink-2 sm:block">
-                        @{v.updated_by_handle || "andrew"}
+                        @{v.updated_by_handle || "owner"}
                       </div>
 
                       <div className="flex items-center justify-end gap-1.5">

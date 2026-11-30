@@ -144,7 +144,7 @@ class Environment(models.Model):
 
 class EnvironmentPermission(models.Model):
     """
-    Granular per-member, per-environment access & approval mode configured by the Owner (Andrew).
+    Granular per-member, per-environment access & approval mode configured by the Owner.
     """
 
     READ_CHOICES = [
@@ -273,7 +273,7 @@ class RevisionVariable(models.Model):
 class ChangeProposal(models.Model):
     """
     Created when a collaborator whose write_mode is PROPOSE_ONLY saves changes.
-    Requires the Owner/Admin (Andrew) to Approve before minting a new ConfigurationRevision.
+    Requires the Owner/Admin to Approve before minting a new ConfigurationRevision.
     """
 
     STATUS_CHOICES = [

@@ -717,7 +717,7 @@ export default function ProjectDetailPage({
               <div className="mt-3 rounded border border-warn/40 bg-warn/10 px-3 py-2 font-mono text-xs text-warn">
                 ! Target is PRODUCTION. If your account is set to Approval
                 Required, this promotion will create a Change Proposal for
-                Andrew to approve.
+                the project owner to approve.
               </div>
             )}
 
