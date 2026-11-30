@@ -1,0 +1,4 @@
+backend/
+cli/
+.vault-session.json
+prompt.md

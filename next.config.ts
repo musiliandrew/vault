@@ -1,13 +1,16 @@
 import type { NextConfig } from "next";
 
+const DEFAULT_BACKEND_ORIGIN =
+  process.env.NODE_ENV === "production"
+    ? "https://vault-backend-347487092835.us-central1.run.app"
+    : "http://127.0.0.1:8000";
+
 const BACKEND_ORIGIN =
   process.env.BACKEND_API_URL?.replace(/\/api\/v1\/?$/, "") ||
-  "http://127.0.0.1:8000";
+  DEFAULT_BACKEND_ORIGIN;
 
 const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
-  cacheComponents: true,
-  partialPrefetching: true,
   async rewrites() {
     return [
       {
