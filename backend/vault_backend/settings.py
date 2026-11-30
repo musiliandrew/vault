@@ -65,16 +65,35 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "vault_backend.wsgi.application"
 
-# Support PostgreSQL via env vars or SQLite out-of-the-box for local development
-if os.environ.get("POSTGRES_DB"):
+# Database — always Neon PostgreSQL (via DATABASE_URL) with optional individual
+# POSTGRES_* overrides. Falls back to SQLite only if neither is set.
+_db_url = os.environ.get("DATABASE_URL") or (
+    "postgresql://{user}:{pw}@{host}:{port}/{name}".format(
+        user=os.environ.get("POSTGRES_USER", "postgres"),
+        pw=os.environ.get("POSTGRES_PASSWORD", ""),
+        host=os.environ.get("POSTGRES_HOST", "localhost"),
+        port=os.environ.get("POSTGRES_PORT", "5432"),
+        name=os.environ.get("POSTGRES_DB", ""),
+    )
+    if os.environ.get("POSTGRES_DB")
+    else None
+)
+
+if _db_url:
+    from urllib.parse import urlparse, parse_qs
+    _u = urlparse(_db_url)
+    _qs = parse_qs(_u.query)
+    _ssl = _qs.get("sslmode", [""])[0] != "disable"
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ["POSTGRES_DB"],
-            "USER": os.environ.get("POSTGRES_USER", "postgres"),
-            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-            "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
-            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+            "NAME": _u.path.lstrip("/"),
+            "USER": _u.username or "postgres",
+            "PASSWORD": _u.password or "",
+            "HOST": _u.hostname or "localhost",
+            "PORT": str(_u.port or 5432),
+            "CONN_MAX_AGE": 600,
+            "OPTIONS": {"sslmode": "require"} if _ssl else {},
         }
     }
 else:
