@@ -311,7 +311,7 @@ def auth_session_view(request: Request):
                 owner=user,
             )
             WorkspaceMember.objects.create(
-                workspace=ws, user=user, defaults={"role": "OWNER"}
+                workspace=ws, user=user, role="OWNER"
             )
             record_audit_event(
                 workspace=ws,

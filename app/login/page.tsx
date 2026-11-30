@@ -48,7 +48,7 @@ export default function LoginPage() {
         body: JSON.stringify({
           action: "login",
           email: userEmail,
-          quick_switch: true,
+          password: "vault123",
         }),
       });
       setAuthSession(res.user.handle, res.token);
