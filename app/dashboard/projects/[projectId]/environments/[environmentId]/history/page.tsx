@@ -86,7 +86,7 @@ export default function EnvironmentHistoryPage({
               href={`/dashboard/projects/${projectId}/environments/${environmentId}`}
               className="hover:text-ink"
             >
-              {environmentId}
+              {envData.folder ? envData.folder.path : environmentId}
             </Link>
             <span>/</span>
             <span className="text-accent">history</span>

@@ -13,6 +13,16 @@ urlpatterns = [
         name="project-members-permissions",
     ),
     path(
+        "projects/<str:project_key>/folders/",
+        views.project_folders_view,
+        name="project-folders",
+    ),
+    path(
+        "projects/<str:project_key>/folders/<str:folder_id>/",
+        views.project_folder_detail_view,
+        name="project-folder-detail",
+    ),
+    path(
         "projects/<str:project_key>/promote/",
         views.environment_promote_view,
         name="environment-promote",

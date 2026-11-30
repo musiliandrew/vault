@@ -42,6 +42,7 @@ from .models import (
     Environment,
     EnvironmentPermission,
     EnvironmentVariable,
+    Folder,
     Invitation,
     MachineIdentity,
     Project,
@@ -473,7 +474,9 @@ def dashboard_overview_view(request: Request):
         .order_by("-updated_at")
     )
 
-    total_envs = Environment.objects.filter(project__in=projects).count()
+    total_envs = Environment.objects.filter(
+        project__in=projects, folder__isnull=True
+    ).count()
     total_revisions = ConfigurationRevision.objects.filter(
         environment__project__in=projects
     ).count()
@@ -483,7 +486,7 @@ def dashboard_overview_view(request: Request):
 
     project_cards = []
     for p in projects:
-        envs = Environment.objects.filter(project=p).order_by("created_at" if hasattr(Environment, "created_at") else "name")
+        envs = Environment.objects.filter(project=p, folder__isnull=True).order_by("name")
         latest_rev = (
             ConfigurationRevision.objects.filter(environment__project=p)
             .order_by("-created_at")
@@ -670,6 +673,247 @@ def _resolve_project(project_key: str, actor: User) -> Project:
     return get_object_or_404(allowed_qs, id=project_key)
 
 
+# ---------------------------------------------------------------------------
+# Folders (nestable, one encrypted .env per folder)
+# ---------------------------------------------------------------------------
+
+FOLDER_NAME_MAX = 100
+
+
+def _can_manage_folders(actor: User, project: Project) -> bool:
+    if project.workspace.owner_id == actor.id:
+        return True
+    member = ProjectMember.objects.filter(project=project, user=actor).first()
+    if member:
+        return member.role in ("OWNER", "ADMIN", "DEVELOPER")
+    ws_member = WorkspaceMember.objects.filter(
+        workspace=project.workspace, user=actor
+    ).first()
+    return bool(ws_member and ws_member.role in ("OWNER", "ADMIN"))
+
+
+def _folder_path_parts(folder: Folder, by_id: Dict = None) -> list:
+    parts = []
+    node = folder
+    guard = 0
+    while node is not None and guard < 64:
+        parts.append(node)
+        if by_id is not None:
+            node = by_id.get(node.parent_id) if node.parent_id else None
+        else:
+            node = node.parent
+        guard += 1
+    return list(reversed(parts))
+
+
+def _serialize_project_folders(project: Project) -> list:
+    folders = list(Folder.objects.filter(project=project))
+    by_id = {f.id: f for f in folders}
+    envs = {
+        e.folder_id: e
+        for e in Environment.objects.filter(project=project, folder__isnull=False)
+    }
+    counts = {}
+    for env_id in EnvironmentVariable.objects.filter(
+        environment__in=envs.values()
+    ).values_list("environment_id", flat=True):
+        counts[env_id] = counts.get(env_id, 0) + 1
+
+    out = []
+    for f in folders:
+        env = envs.get(f.id)
+        path = "/".join(p.name for p in _folder_path_parts(f, by_id))
+        out.append(
+            {
+                "id": str(f.id),
+                "name": f.name,
+                "parent_id": str(f.parent_id) if f.parent_id else None,
+                "path": path,
+                "env_slug": env.slug if env else None,
+                "variable_count": counts.get(env.id, 0) if env else 0,
+                "current_revision": f"v{env.current_revision_number}" if env else "v0",
+                "updated_at": (env.updated_at if env else f.created_at).isoformat(),
+            }
+        )
+    out.sort(key=lambda x: x["path"].lower())
+    return out
+
+
+def _clean_folder_name(raw) -> str:
+    name = (raw or "").strip().strip("/").strip()
+    if not name:
+        raise ValueError("Folder name is required.")
+    if "/" in name or "\\" in name:
+        raise ValueError("Folder name cannot contain slashes.")
+    if len(name) > FOLDER_NAME_MAX:
+        raise ValueError(f"Folder name must be at most {FOLDER_NAME_MAX} characters.")
+    return name
+
+
+def _sibling_name_taken(project, parent, name, exclude_id=None) -> bool:
+    qs = Folder.objects.filter(project=project, parent=parent, name__iexact=name)
+    if exclude_id:
+        qs = qs.exclude(id=exclude_id)
+    return qs.exists()
+
+
+@api_view(["POST"])
+def project_folders_view(request: Request, project_key: str):
+    """Create a folder (optionally inside another folder) with its own empty .env."""
+    actor = get_current_actor(request)
+    project = _resolve_project(project_key, actor)
+    if not _can_manage_folders(actor, project):
+        raise PermissionDenied("You do not have permission to create folders here.")
+
+    try:
+        name = _clean_folder_name(request.data.get("name"))
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    parent = None
+    parent_id = request.data.get("parent_id")
+    if parent_id:
+        try:
+            uuid.UUID(str(parent_id))
+        except ValueError:
+            return Response(
+                {"error": "Invalid parent folder."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        parent = get_object_or_404(Folder, id=parent_id, project=project)
+
+    if _sibling_name_taken(project, parent, name):
+        return Response(
+            {"error": f"A folder named '{name}' already exists here."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    with transaction.atomic():
+        folder = Folder.objects.create(
+            project=project, parent=parent, name=name, created_by=actor
+        )
+        slug = f"f-{secrets.token_hex(4)}"
+        while Environment.objects.filter(project=project, slug=slug).exists():
+            slug = f"f-{secrets.token_hex(4)}"
+        env = Environment.objects.create(
+            project=project,
+            folder=folder,
+            name=name[:64],
+            slug=slug,
+            env_type="FOLDER",
+            description="",
+            current_revision_number=0,
+            require_approval_for_contributors=False,
+        )
+        path = "/".join(p.name for p in _folder_path_parts(folder))
+        record_audit_event(
+            workspace=project.workspace,
+            project=project,
+            environment_name=slug,
+            actor=actor,
+            event_type="folder.create",
+            summary=f"Created folder {project.slug}/{path}",
+        )
+
+    return Response(
+        {
+            "id": str(folder.id),
+            "name": folder.name,
+            "parent_id": str(parent.id) if parent else None,
+            "path": path,
+            "env_slug": env.slug,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["PATCH", "DELETE"])
+def project_folder_detail_view(request: Request, project_key: str, folder_id: str):
+    """Rename or delete a folder. Deleting removes its subfolders and their .env files."""
+    actor = get_current_actor(request)
+    project = _resolve_project(project_key, actor)
+    if not _can_manage_folders(actor, project):
+        raise PermissionDenied("You do not have permission to modify folders here.")
+    try:
+        uuid.UUID(str(folder_id))
+    except ValueError:
+        raise Http404("Folder not found.")
+    folder = get_object_or_404(Folder, id=folder_id, project=project)
+    old_path = "/".join(p.name for p in _folder_path_parts(folder))
+
+    if request.method == "DELETE":
+        with transaction.atomic():
+            folder.delete()
+            record_audit_event(
+                workspace=project.workspace,
+                project=project,
+                actor=actor,
+                event_type="folder.delete",
+                summary=f"Deleted folder {project.slug}/{old_path}",
+            )
+        return Response({"deleted": True})
+
+    try:
+        name = _clean_folder_name(request.data.get("name"))
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    if _sibling_name_taken(project, folder.parent, name, exclude_id=folder.id):
+        return Response(
+            {"error": f"A folder named '{name}' already exists here."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    with transaction.atomic():
+        folder.name = name
+        folder.save(update_fields=["name"])
+        Environment.objects.filter(folder=folder).update(name=name[:64])
+        new_path = "/".join(p.name for p in _folder_path_parts(folder))
+        record_audit_event(
+            workspace=project.workspace,
+            project=project,
+            actor=actor,
+            event_type="folder.rename",
+            summary=f"Renamed folder {project.slug}/{old_path} → {new_path}",
+        )
+    return Response({"id": str(folder.id), "name": folder.name, "path": new_path})
+
+
+def _environment_folder_payload(environment: Environment):
+    if not environment.folder_id:
+        return None
+    folder = environment.folder
+    chain = _folder_path_parts(folder)
+    chain_envs = {
+        e.folder_id: e.slug
+        for e in Environment.objects.filter(folder__in=chain)
+    }
+    children = list(Folder.objects.filter(parent=folder))
+    child_envs = {
+        e.folder_id: e for e in Environment.objects.filter(folder__in=children)
+    }
+    return {
+        "id": str(folder.id),
+        "name": folder.name,
+        "parent_id": str(folder.parent_id) if folder.parent_id else None,
+        "path": "/".join(p.name for p in chain),
+        "breadcrumbs": [
+            {"id": str(p.id), "name": p.name, "env_slug": chain_envs.get(p.id)}
+            for p in chain
+        ],
+        "children": [
+            {
+                "id": str(c.id),
+                "name": c.name,
+                "env_slug": child_envs[c.id].slug if c.id in child_envs else None,
+                "variable_count": EnvironmentVariable.objects.filter(
+                    environment=child_envs[c.id]
+                ).count()
+                if c.id in child_envs
+                else 0,
+            }
+            for c in children
+        ],
+    }
+
+
 @api_view(["GET", "PATCH", "DELETE"])
 def project_detail_view(request: Request, project_key: str):
     actor = get_current_actor(request)
@@ -719,7 +963,7 @@ def project_detail_view(request: Request, project_key: str):
             summary=f"Updated settings for project {project.slug}",
         )
 
-    envs = Environment.objects.filter(project=project)
+    envs = Environment.objects.filter(project=project, folder__isnull=True)
     env_order = {"DEVELOPMENT": 1, "STAGING": 2, "PRODUCTION": 3, "CUSTOM": 4}
     sorted_envs = sorted(envs, key=lambda x: env_order.get(x.env_type, 9))
 
@@ -812,6 +1056,8 @@ def project_detail_view(request: Request, project_key: str):
                 }
                 for e in sorted_envs
             ],
+            "folders": _serialize_project_folders(project),
+            "can_manage_folders": _can_manage_folders(actor, project),
             "members": member_list,
             "recent_revisions": [
                 {
@@ -1030,6 +1276,8 @@ def environment_detail_view(request: Request, project_key: str, env_slug: str):
                 "require_approval_for_contributors": environment.require_approval_for_contributors,
                 "updated_at": environment.updated_at.isoformat(),
             },
+            "folder": _environment_folder_payload(environment),
+            "can_manage_folders": _can_manage_folders(actor, project),
             "variables": variables_payload,
             "revisions": [
                 {
@@ -1299,8 +1547,12 @@ def environment_promote_view(request: Request, project_key: str):
     source_slug = request.query_params.get("source") or request.data.get("source_env") or "development"
     target_slug = request.query_params.get("target") or request.data.get("target_env") or "staging"
 
-    source_env = get_object_or_404(Environment, project=project, slug=source_slug)
-    target_env = get_object_or_404(Environment, project=project, slug=target_slug)
+    source_env = get_object_or_404(
+        Environment, project=project, slug=source_slug, folder__isnull=True
+    )
+    target_env = get_object_or_404(
+        Environment, project=project, slug=target_slug, folder__isnull=True
+    )
 
     source_vars = {
         v.key: v for v in EnvironmentVariable.objects.filter(environment=source_env)
@@ -1527,7 +1779,7 @@ def project_members_permissions_view(request: Request, project_key: str):
             defaults={"role": role, "invited_by": actor},
         )
 
-        for e in Environment.objects.filter(project=project):
+        for e in Environment.objects.filter(project=project, folder__isnull=True):
             w_mode = prod_write_mode if e.env_type == "PRODUCTION" else dev_write_mode
             r_mode = "METADATA_ONLY" if role == "VIEWER" else "READ_AND_PULL"
             if role == "VIEWER":

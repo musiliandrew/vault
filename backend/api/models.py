@@ -114,16 +114,55 @@ class ProjectMember(models.Model):
         unique_together = ("project", "user")
 
 
+class Folder(models.Model):
+    """
+    A nestable folder inside a project. Each folder owns exactly one `.env`,
+    backed by an Environment row (env_type="FOLDER") so it reuses encryption,
+    revisions and rollback.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name="folders"
+    )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    name = models.CharField(max_length=100)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="created_folders"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.project.slug}/{self.name}"
+
+
 class Environment(models.Model):
     ENV_TYPE_CHOICES = [
         ("DEVELOPMENT", "Development"),
         ("STAGING", "Staging"),
         ("PRODUCTION", "Production"),
         ("CUSTOM", "Custom"),
+        ("FOLDER", "Folder"),
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project, on_delete=models.CASCADE, related_name="environments"
+    )
+    folder = models.OneToOneField(
+        Folder,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="env_file",
     )
     name = models.CharField(max_length=64)  # e.g., "development", "staging", "production"
     slug = models.SlugField(max_length=64)

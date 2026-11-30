@@ -58,6 +58,38 @@ async function apiRequest(endpoint, options = {}) {
   return body;
 }
 
+async function resolveTarget(projectArg, envArg, fallbackEnv) {
+  // Supports "project env", "project/folder/sub" and "project folder/sub".
+  let project = projectArg;
+  let folderPath = null;
+  if (project && project.includes("/")) {
+    const idx = project.indexOf("/");
+    folderPath = project.slice(idx + 1);
+    project = project.slice(0, idx);
+  }
+  if (!project) {
+    console.error("A project is required.");
+    process.exit(1);
+  }
+  if (!folderPath && envArg && envArg.includes("/")) folderPath = envArg;
+
+  const detail = await apiRequest(`/projects/${project}/`);
+  if (!folderPath && envArg) {
+    const isRoot = detail.environments.some((e) => e.slug === envArg);
+    if (!isRoot) folderPath = envArg;
+  }
+  if (folderPath) {
+    const wanted = folderPath.replace(/^\/+|\/+$/g, "").toLowerCase();
+    const folder = (detail.folders || []).find(
+      (f) => f.path.toLowerCase() === wanted
+    );
+    if (!folder) throw new Error(`Folder '${folderPath}' not found in ${project}`);
+    return { project, env: folder.env_slug, label: `${project}/${folder.path}` };
+  }
+  const env = envArg || fallbackEnv;
+  return { project, env, label: `${project}/${env}` };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const cmd = args[0] || "help";
@@ -88,7 +120,7 @@ async function main() {
   }
 
   if (cmd === "env" && args[1] === "list") {
-    const project = args[2] || "quantiq-api";
+    const project = args[2];
     const res = await apiRequest(`/projects/${project}/`);
     console.log(
       `Environments for ${res.project.name} (active user: @${res.actor.handle}):`
@@ -100,17 +132,23 @@ async function main() {
         } vars) [write: ${e.effective_permission.write_mode}]`
       );
     }
+    for (const f of res.folders || []) {
+      console.log(
+        `  ▸ ${(f.path + "/").padEnd(14)} ${f.current_revision.padEnd(6)} (${
+          f.variable_count
+        } vars)`
+      );
+    }
     return;
   }
 
   if (cmd === "pull") {
-    const project = args[1] || "quantiq-api";
-    const env = args[2] || "development";
+    const t = await resolveTarget(args[1], args[2], "development");
     const res = await apiRequest(
-      `/projects/${project}/environments/${env}/?reveal=true`
+      `/projects/${t.project}/environments/${t.env}/?reveal=true`
     );
     console.log(
-      `✓ Pulled ${project}/${env} (${res.environment.current_revision}) — ${res.variables.length} variables:`
+      `✓ Pulled ${t.label} (${res.environment.current_revision}) — ${res.variables.length} variables:`
     );
     for (const v of res.variables) {
       console.log(`${v.key}=${v.value}`);
@@ -119,11 +157,13 @@ async function main() {
   }
 
   if (cmd === "push") {
-    const project = args[1] || "quantiq-api";
-    const env = args[2] || "development";
-    const pairs = args.slice(3);
+    const envArg = args[2] && !args[2].includes("=") ? args[2] : undefined;
+    const t = await resolveTarget(args[1], envArg, "development");
+    const project = t.project;
+    const env = t.env;
+    const pairs = args.slice(2).filter((p) => p.includes("="));
     if (pairs.length === 0) {
-      console.error("Usage: vault push <project> <env> KEY=VALUE [KEY2=VALUE2]");
+      console.error("Usage: vault push <project>[/folder] [env] KEY=VALUE [KEY2=VALUE2]");
       process.exit(1);
     }
     const current = await apiRequest(
@@ -153,10 +193,11 @@ async function main() {
   }
 
   if (cmd === "diff") {
-    const project = args[1] || "quantiq-api";
-    const env = args[2] || "production";
-    const base = args[3] || "10";
-    const target = args[4] || "12";
+    const t = await resolveTarget(args[1], args[2], "production");
+    const project = t.project;
+    const env = t.env;
+    const base = args[3] || "1";
+    const target = args[4] || "2";
     const res = await apiRequest(
       `/projects/${project}/environments/${env}/compare/?base=${base}&target=${target}`
     );
@@ -172,9 +213,10 @@ async function main() {
   }
 
   if (cmd === "rollback") {
-    const project = args[1] || "quantiq-api";
-    const env = args[2] || "production";
-    const targetRev = Number(String(args[3] || "11").replace("v", ""));
+    const t = await resolveTarget(args[1], args[2], "production");
+    const project = t.project;
+    const env = t.env;
+    const targetRev = Number(String(args[3] || "1").replace("v", ""));
     const res = await apiRequest(
       `/projects/${project}/environments/${env}/rollback/`,
       {
@@ -191,7 +233,8 @@ Usage:
   node cli/vault.mjs login <email_or_handle> <password>
   node cli/vault.mjs env list <project>
   node cli/vault.mjs pull <project> <environment>
-  node cli/vault.mjs push <project> <environment> KEY=VALUE
+  node cli/vault.mjs pull <project>/<folder>[/<subfolder>]
+  node cli/vault.mjs push <project>[/<folder>] [environment] KEY=VALUE
   node cli/vault.mjs diff <project> <environment> <baseRev> <targetRev>
   node cli/vault.mjs rollback <project> <environment> <targetRev>`);
 }

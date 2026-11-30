@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { vaultFetch } from "../../../lib/api";
+import { FolderManager, FolderItem } from "../../../components/FolderManager";
 
 export default function ProjectDetailPage({
   params,
@@ -14,7 +15,7 @@ export default function ProjectDetailPage({
   const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<
-    "overview" | "environments" | "activity" | "settings"
+    "overview" | "environments" | "folders" | "activity" | "settings"
   >("overview");
   const [loading, setLoading] = useState(true);
   const [promoteModalOpen, setPromoteModalOpen] = useState(false);
@@ -153,8 +154,21 @@ export default function ProjectDetailPage({
     );
   }
 
-  const { project, environments, members, recent_revisions, proposals, activity } =
-    data;
+  const {
+    project,
+    environments,
+    folders = [],
+    can_manage_folders = false,
+    members,
+    recent_revisions,
+    proposals,
+    activity,
+  } = data;
+  const folderBySlug = new Map<string, FolderItem>(
+    (folders as FolderItem[])
+      .filter((f) => f.env_slug)
+      .map((f) => [f.env_slug as string, f])
+  );
   const pendingProposals = (proposals || []).filter(
     (p: any) => p.status === "PENDING"
   );
@@ -223,6 +237,10 @@ export default function ProjectDetailPage({
             {
               id: "environments",
               label: `Environments (${environments.length})`,
+            },
+            {
+              id: "folders",
+              label: `Folders (${folders.length})`,
             },
             { id: "activity", label: "Activity & Audit" },
             { id: "settings", label: "Settings" },
@@ -337,6 +355,14 @@ export default function ProjectDetailPage({
             </div>
           </div>
 
+          {/* Folders */}
+          <FolderManager
+            projectSlug={project.slug}
+            folders={folders}
+            canManage={can_manage_folders}
+            onChanged={loadProject}
+          />
+
           {/* Recent Revisions & Collaborator Access Summary */}
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
             <div className="rounded-lg border border-line bg-bg-2 p-5">
@@ -356,7 +382,8 @@ export default function ProjectDetailPage({
                       <div className="flex items-center gap-2 font-mono text-xs">
                         <span className="text-accent">{r.revision_label}</span>
                         <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-ink-2">
-                          {r.environment_slug}
+                          {folderBySlug.get(r.environment_slug)?.path ||
+                            r.environment_slug}
                         </span>
                         <span className="truncate font-sans text-ink">
                           {r.commit_message}
@@ -476,6 +503,15 @@ export default function ProjectDetailPage({
             </div>
           ))}
         </div>
+      )}
+
+      {activeTab === "folders" && (
+        <FolderManager
+          projectSlug={project.slug}
+          folders={folders}
+          canManage={can_manage_folders}
+          onChanged={loadProject}
+        />
       )}
 
       {activeTab === "activity" && (

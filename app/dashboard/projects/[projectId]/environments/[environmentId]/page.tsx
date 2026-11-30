@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { vaultFetch } from "../../../../../lib/api";
 
 function parseDotEnvText(raw: string): Record<string, string> {
@@ -35,6 +36,7 @@ export default function EnvironmentWorkspacePage({
   params: Promise<{ projectId: string; environmentId: string }>;
 }) {
   const { projectId, environmentId } = use(params);
+  const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<"table" | "code">("table");
@@ -51,6 +53,16 @@ export default function EnvironmentWorkspacePage({
     text: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Folder action modals
+  const [subCreateOpen, setSubCreateOpen] = useState(false);
+  const [subName, setSubName] = useState("");
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameVal, setRenameVal] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [folderBusy, setFolderBusy] = useState(false);
+  const [folderErr, setFolderErr] = useState<string | null>(null);
 
   const loadEnvironment = async () => {
     setLoading(true);
@@ -202,12 +214,13 @@ export default function EnvironmentWorkspacePage({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `.env.${environmentId}`;
+      const downloadName = data?.folder ? ".env" : `.env.${environmentId}`;
+      a.download = downloadName;
       a.click();
       URL.revokeObjectURL(url);
       setNotice({
         type: "ok",
-        text: `Exported .env.${environmentId} (${Object.keys(map).length} variables) — export audited.`,
+        text: `Exported ${downloadName} (${Object.keys(map).length} variables) — export audited.`,
       });
     } catch (err: any) {
       setNotice({ type: "bad", text: err.message });
@@ -269,6 +282,73 @@ export default function EnvironmentWorkspacePage({
     }
   };
 
+  const handleCreateSubfolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data?.folder || !subName.trim()) return;
+    setFolderBusy(true);
+    setFolderErr(null);
+    try {
+      await vaultFetch(`/projects/${projectId}/folders/`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: subName.trim(),
+          parent_id: data.folder.id,
+        }),
+      });
+      setSubCreateOpen(false);
+      setSubName("");
+      await loadEnvironment();
+    } catch (err: any) {
+      setFolderErr(err.message || "Failed to create folder");
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const handleRenameFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data?.folder || !renameVal.trim()) return;
+    setFolderBusy(true);
+    setFolderErr(null);
+    try {
+      await vaultFetch(`/projects/${projectId}/folders/${data.folder.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: renameVal.trim() }),
+      });
+      setRenameOpen(false);
+      await loadEnvironment();
+    } catch (err: any) {
+      setFolderErr(err.message || "Failed to rename folder");
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const handleDeleteFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data?.folder || deleteConfirm.trim() !== data.folder.name) return;
+    setFolderBusy(true);
+    setFolderErr(null);
+    try {
+      const crumbs = data.folder.breadcrumbs || [];
+      const parentCrumb =
+        crumbs.length >= 2 ? crumbs[crumbs.length - 2] : null;
+      await vaultFetch(`/projects/${projectId}/folders/${data.folder.id}/`, {
+        method: "DELETE",
+      });
+      if (parentCrumb?.env_slug) {
+        router.push(
+          `/dashboard/projects/${projectId}/environments/${parentCrumb.env_slug}`
+        );
+      } else {
+        router.push(`/dashboard/projects/${projectId}`);
+      }
+    } catch (err: any) {
+      setFolderErr(err.message || "Failed to delete folder");
+      setFolderBusy(false);
+    }
+  };
+
   if (loading && !data) {
     return <div className="h-72 animate-pulse rounded-lg bg-surface" />;
   }
@@ -286,6 +366,8 @@ export default function EnvironmentWorkspacePage({
     effective_permission,
     project,
     environment,
+    folder,
+    can_manage_folders = false,
     variables,
     revisions,
     proposals,
@@ -343,14 +425,39 @@ export default function EnvironmentWorkspacePage({
             >
               {project.slug}
             </Link>
-            <span>/</span>
-            <span className="text-accent">{environment.slug}</span>
+            {folder ? (
+              (folder.breadcrumbs || []).map((c: any, idx: number, arr: any[]) => (
+                <span key={c.id} className="inline-flex items-center gap-2">
+                  <span>/</span>
+                  {idx === arr.length - 1 || !c.env_slug ? (
+                    <span className="text-accent">{c.name}</span>
+                  ) : (
+                    <Link
+                      href={`/dashboard/projects/${project.slug}/environments/${c.env_slug}`}
+                      className="text-ink hover:text-accent"
+                    >
+                      {c.name}
+                    </Link>
+                  )}
+                </span>
+              ))
+            ) : (
+              <>
+                <span>/</span>
+                <span className="text-accent">{environment.slug}</span>
+              </>
+            )}
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
             <h1 className="font-mono text-2xl font-semibold text-ink">
-              {project.slug} / {environment.slug}
+              {folder ? folder.name : `${project.slug} / ${environment.slug}`}
             </h1>
+            {folder && (
+              <span className="rounded bg-surface px-2 py-0.5 font-mono text-xs text-ink-2">
+                .env
+              </span>
+            )}
             <span className="rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs text-accent">
               Revision {environment.current_revision}
             </span>
@@ -396,14 +503,78 @@ export default function EnvironmentWorkspacePage({
           >
             History & Rollback ({revisions?.length || 0})
           </Link>
-          <Link
-            href={`/dashboard/projects/${project.slug}/members`}
-            className="rounded-md border border-line bg-bg-2 px-3 py-1.5 font-mono text-xs text-accent hover:border-accent"
-          >
-            Access Rules
-          </Link>
+          {folder && can_manage_folders ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubName("");
+                  setFolderErr(null);
+                  setSubCreateOpen(true);
+                }}
+                className="rounded-md bg-accent px-3 py-1.5 font-mono text-xs font-medium text-bg hover:bg-[#a3b1ff]"
+              >
+                + New folder
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenameVal(folder.name);
+                  setFolderErr(null);
+                  setRenameOpen(true);
+                }}
+                className="rounded-md border border-line bg-bg-2 px-3 py-1.5 font-mono text-xs text-ink-2 hover:text-ink"
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirm("");
+                  setFolderErr(null);
+                  setDeleteOpen(true);
+                }}
+                className="rounded-md border border-bad/40 bg-bg-2 px-3 py-1.5 font-mono text-xs text-bad hover:bg-bad/15"
+              >
+                Delete
+              </button>
+            </>
+          ) : (
+            <Link
+              href={`/dashboard/projects/${project.slug}/members`}
+              className="rounded-md border border-line bg-bg-2 px-3 py-1.5 font-mono text-xs text-accent hover:border-accent"
+            >
+              Access Rules
+            </Link>
+          )}
         </div>
       </div>
+
+      {/* Child Folders Strip */}
+      {folder && folder.children && folder.children.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {folder.children.map((child: any) => (
+            <Link
+              key={child.id}
+              href={`/dashboard/projects/${project.slug}/environments/${child.env_slug}`}
+              className="inline-flex items-center gap-2 rounded-md border border-line bg-bg-2 px-3 py-1.5 font-mono text-xs text-ink hover:border-accent hover:text-accent"
+            >
+              <svg
+                className="h-3.5 w-3.5 text-accent"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h3.62a1.5 1.5 0 0 1 1.06.44l1.38 1.38c.19.19.44.3.71.3h6.23A1.5 1.5 0 0 1 18 7.62v6.88A1.5 1.5 0 0 1 16.5 16h-13A1.5 1.5 0 0 1 2 14.5v-9Z" />
+              </svg>
+              <span>{child.name}</span>
+              <span className="text-[10px] text-ink-2">
+                ({child.variable_count})
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {/* Toast / Status Notice */}
       {notice && (
@@ -708,7 +879,9 @@ export default function EnvironmentWorkspacePage({
             <div className="overflow-hidden rounded-lg border border-line bg-bg-2">
               <div className="flex items-center justify-between border-b border-line bg-bg px-4 py-2.5 font-mono text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="text-accent">.env.{environment.slug}</span>
+                  <span className="text-accent">
+                    {folder ? `${folder.path}/.env` : `.env.${environment.slug}`}
+                  </span>
                   <span className="rounded bg-surface px-2 py-0.5 text-[10px] text-ink-2">
                     Multiline Editor · KEY=VALUE
                   </span>
@@ -803,11 +976,166 @@ export default function EnvironmentWorkspacePage({
             <p className="text-ink-2">CLI Quick Pull</p>
             <div className="mt-2 rounded border border-line bg-bg p-2.5 text-ink">
               <span className="text-accent">$ </span>vault pull{" "}
-              {environment.slug}
+              {folder ? `${project.slug}/${folder.path}` : environment.slug}
             </div>
           </div>
         </aside>
       </div>
+
+      {/* Subfolder Create Modal */}
+      {subCreateOpen && folder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => !folderBusy && setSubCreateOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-lg border border-line bg-bg-2 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-semibold text-ink">New folder</h3>
+            <p className="mt-1 font-mono text-xs text-ink-2">
+              {project.slug}/{folder.path}/
+            </p>
+            {folderErr && (
+              <p className="mt-2 rounded border border-bad/40 bg-bad/10 px-2.5 py-1.5 font-mono text-xs text-bad">
+                {folderErr}
+              </p>
+            )}
+            <form onSubmit={handleCreateSubfolder} className="mt-4 space-y-4">
+              <input
+                type="text"
+                autoFocus
+                required
+                value={subName}
+                onChange={(e) => setSubName(e.target.value)}
+                placeholder="folder-name"
+                className="w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/50 focus:border-accent focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={folderBusy}
+                  onClick={() => setSubCreateOpen(false)}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={folderBusy || !subName.trim()}
+                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-40"
+                >
+                  {folderBusy ? "Creating..." : "Create"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Folder Modal */}
+      {renameOpen && folder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => !folderBusy && setRenameOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-lg border border-line bg-bg-2 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-semibold text-ink">Rename folder</h3>
+            {folderErr && (
+              <p className="mt-2 rounded border border-bad/40 bg-bad/10 px-2.5 py-1.5 font-mono text-xs text-bad">
+                {folderErr}
+              </p>
+            )}
+            <form onSubmit={handleRenameFolder} className="mt-4 space-y-4">
+              <input
+                type="text"
+                autoFocus
+                required
+                value={renameVal}
+                onChange={(e) => setRenameVal(e.target.value)}
+                className="w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={folderBusy}
+                  onClick={() => setRenameOpen(false)}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={folderBusy || !renameVal.trim()}
+                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-40"
+                >
+                  {folderBusy ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Folder Modal */}
+      {deleteOpen && folder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => !folderBusy && setDeleteOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-lg border border-bad/50 bg-bg-2 p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-semibold text-bad">
+              Delete &ldquo;{folder.name}&rdquo;
+            </h3>
+            {folderErr && (
+              <p className="mt-2 rounded border border-bad/40 bg-bad/10 px-2.5 py-1.5 font-mono text-xs text-bad">
+                {folderErr}
+              </p>
+            )}
+            <form onSubmit={handleDeleteFolder} className="mt-4 space-y-4">
+              <div>
+                <label className="block font-mono text-xs text-ink-2">
+                  Type{" "}
+                  <code className="select-all rounded border border-line bg-bg px-1 py-0.5 text-ink">
+                    {folder.name}
+                  </code>
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={deleteConfirm}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  placeholder={folder.name}
+                  className="mt-2 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/50 focus:border-bad focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={folderBusy}
+                  onClick={() => setDeleteOpen(false)}
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={folderBusy || deleteConfirm.trim() !== folder.name}
+                  className="rounded-md bg-bad px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-35"
+                >
+                  {folderBusy ? "Deleting..." : "Delete"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
