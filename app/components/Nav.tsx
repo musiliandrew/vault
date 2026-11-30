@@ -28,12 +28,6 @@ export function Nav() {
         </ul>
         <div className="flex items-center gap-2">
           <a
-            href="/dashboard"
-            className="hidden rounded-md border border-line bg-surface px-3 py-1.5 font-mono text-xs text-ink-2 transition-colors hover:border-ink-2 hover:text-ink sm:inline-block"
-          >
-            Dashboard
-          </a>
-          <a
             href="/login"
             className="hidden rounded-md px-3 py-1.5 text-sm text-ink-2 transition-colors hover:text-ink sm:inline-block"
           >

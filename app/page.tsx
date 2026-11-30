@@ -160,14 +160,8 @@ export default function Home() {
               Start building — it&apos;s free
             </a>
             <a
-              href="/dashboard"
-              className="rounded-md border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent"
-            >
-              Open live dashboard →
-            </a>
-            <a
               href="#cli"
-              className="rounded-md border border-line bg-bg-2 px-4 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:border-ink-2 hover:text-ink"
+              className="rounded-md border border-line bg-bg-2 px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-ink-2"
             >
               Explore documentation
             </a>

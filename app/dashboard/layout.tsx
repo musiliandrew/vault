@@ -7,6 +7,7 @@ import { Logo } from "../components/Logo";
 import {
   clearAuthSession,
   getActiveActorHandle,
+  getSessionToken,
   vaultFetch,
 } from "../lib/api";
 
@@ -79,9 +80,15 @@ function DashboardLayoutInner({
   const [isWorkspaceOwner, setIsWorkspaceOwner] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [projects, setProjects] = useState<any[]>([]);
+  const [authChecked, setAuthChecked] = useState(false);
 
   const refreshSession = async () => {
+    const token = getSessionToken();
     const current = getActiveActorHandle();
+    if (!token && !current) {
+      router.replace("/login");
+      return;
+    }
     setActorHandle(current);
     try {
       const data = await vaultFetch("/dashboard/");
@@ -97,7 +104,11 @@ function DashboardLayoutInner({
       if (Array.isArray(data.projects)) {
         setProjects(data.projects);
       }
-    } catch {}
+      setAuthChecked(true);
+    } catch {
+      clearAuthSession();
+      router.replace("/login");
+    }
   };
 
   const handleLogout = async () => {
@@ -156,6 +167,14 @@ function DashboardLayoutInner({
     { label: "CLI Setup & Integrations", href: "/dashboard/integrations" },
     { label: "API Tokens & Machine Identities", href: "/dashboard/tokens" },
   ].filter((a) => a.label.toLowerCase().includes(cmdQuery.toLowerCase()));
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg font-mono text-xs text-ink-2">
+        Verifying .vault session...
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-bg text-ink">
