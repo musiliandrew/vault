@@ -49,7 +49,7 @@ export default function IntegrationsPage() {
         );
         setCliOutput([
           `$ vault pull development --project ${selectedProject}`,
-          `✓ Authenticated against Django REST API (http://localhost:8000/api/v1)`,
+          `✓ Authenticated via scoped session token (/api/v1)`,
           `✓ Decrypted ${lines.length} variable(s) from ${selectedProject}/development (${res.environment.current_revision}):`,
           ...(lines.length > 0
             ? lines
@@ -161,7 +161,7 @@ export default function IntegrationsPage() {
         <div className="space-y-4 rounded-lg border border-line bg-bg-2 p-5">
           <h3 className="text-sm font-semibold">@vault/cli Command Reference</h3>
           <pre className="overflow-x-auto rounded border border-line bg-bg p-4 font-mono text-xs leading-6 text-ink">
-            {`# Run the local CLI binary against Django (port 8000)
+            {`# Authenticate and sync with @vault/cli
 node cli/vault.mjs login
 node cli/vault.mjs env list ${targetProj}
 node cli/vault.mjs pull ${targetProj} development

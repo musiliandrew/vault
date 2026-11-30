@@ -11,15 +11,20 @@ Django REST Framework API endpoints for .vault:
 """
 
 import hashlib
+import os
 import secrets
+import uuid
 from typing import Dict
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.decorators import api_view
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -59,24 +64,42 @@ from .services import (
 
 def get_current_actor(request: Request) -> User:
     """
-    Resolves the active user from:
-    1. `X-Vault-User` header (handle or user id — enables instant testing of Andrew vs. Kofi vs. Amara)
-    2. `Authorization: Bearer <vlt_cli_...>` token header (for @vault/cli)
-    3. Default to `andrew` (Owner)
+    Resolves the authenticated user via cryptographic SHA-256 Bearer token verification.
+    - When `Authorization: Bearer <token>` is present, verifies the SHA-256 token hash
+      against active (non-revoked) ApiTokens. Rejects invalid or revoked tokens immediately (401).
+    - In production (`DJANGO_DEBUG=false`), a valid Bearer token is strictly required on all
+      protected endpoints (header impersonation is disabled).
     """
     ensure_seeded_database()
 
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         raw_token = auth_header.replace("Bearer ", "").strip()
+        if not raw_token:
+            raise AuthenticationFailed("Empty Bearer token provided.")
         token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         api_token = ApiToken.objects.filter(
             token_hash=token_hash, is_revoked=False
         ).first()
-        if api_token:
-            api_token.last_used_at = timezone.now()
-            api_token.save(update_fields=["last_used_at"])
-            return api_token.user
+        if not api_token:
+            raise AuthenticationFailed(
+                "Invalid or revoked authentication token. Please sign in again."
+            )
+        if api_token.expires_at and api_token.expires_at < timezone.now():
+            raise AuthenticationFailed("Authentication token has expired.")
+        api_token.last_used_at = timezone.now()
+        api_token.save(update_fields=["last_used_at"])
+        return api_token.user
+
+    # In production (DEBUG=False) or strict auth mode, never allow unauthenticated header fallback
+    strict_auth = (
+        not settings.DEBUG
+        or os.environ.get("VAULT_STRICT_AUTH", "false").lower() == "true"
+    )
+    if strict_auth:
+        raise AuthenticationFailed(
+            "Authentication credentials were not provided. Please sign in."
+        )
 
     actor_header = (
         request.headers.get("X-Vault-User")
@@ -322,7 +345,9 @@ def auth_session_view(request: Request):
             status=status.HTTP_401_UNAUTHORIZED,
         )
 
-    is_demo_quick_switch = bool(request.data.get("quick_switch", False))
+    is_demo_quick_switch = bool(
+        request.data.get("quick_switch", False) and settings.DEBUG
+    )
     if not is_demo_quick_switch:
         if not password or not user.check_password(password):
             return Response(
@@ -620,18 +645,46 @@ def projects_list_create_view(request: Request):
     )
 
 
-def _resolve_project(project_key: str) -> Project:
+def _resolve_project(project_key: str, actor: User) -> Project:
+    """
+    Resolves a project by slug or UUID and strictly enforces tenant isolation:
+    the actor MUST be the workspace owner or an explicit ProjectMember.
+    Prevents IDOR / cross-tenant project enumeration.
+    """
     ensure_seeded_database()
-    proj = Project.objects.filter(slug=project_key).first()
-    if not proj:
-        proj = get_object_or_404(Project, id=project_key)
-    return proj
+    workspace = _get_actor_workspace(actor)
+    allowed_qs = Project.objects.filter(
+        models_Q_for_actor(actor, workspace)
+    ).distinct()
+
+    proj = allowed_qs.filter(slug=project_key).first()
+    if proj:
+        return proj
+
+    try:
+        uuid.UUID(str(project_key))
+    except ValueError:
+        raise Http404("Project not found or access denied.")
+
+    return get_object_or_404(allowed_qs, id=project_key)
 
 
 @api_view(["GET", "PATCH", "DELETE"])
 def project_detail_view(request: Request, project_key: str):
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
+
+    if request.method in ("DELETE", "PATCH"):
+        actor_member = ProjectMember.objects.filter(
+            project=project, user=actor
+        ).first()
+        is_owner_or_admin = project.workspace.owner_id == actor.id or (
+            actor_member and actor_member.role in ("OWNER", "ADMIN")
+        )
+        if not is_owner_or_admin:
+            raise PermissionDenied(
+                "Only the project Owner or Admin can modify or delete this project."
+            )
 
     if request.method == "DELETE":
         ws = project.workspace
@@ -825,7 +878,7 @@ def environment_detail_view(request: Request, project_key: str, env_slug: str):
           - If user's write_mode == PROPOSE_ONLY (e.g., Kofi on production), creates a ChangeProposal waiting for Andrew to allow!
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
     environment = get_object_or_404(Environment, project=project, slug=env_slug)
 
     role, read_access, write_mode = get_effective_env_permission(actor, environment)
@@ -1028,7 +1081,7 @@ def secret_reveal_view(request: Request, project_key: str, env_slug: str):
     and writing an immutable AuditEvent (`secret.reveal`).
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
     environment = get_object_or_404(Environment, project=project, slug=env_slug)
 
     _, read_access, _ = get_effective_env_permission(actor, environment)
@@ -1103,7 +1156,7 @@ def revision_compare_view(request: Request, project_key: str, env_slug: str):
     without revealing secret values by default.
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
     environment = get_object_or_404(Environment, project=project, slug=env_slug)
 
     _, read_access, _ = get_effective_env_permission(actor, environment)
@@ -1200,7 +1253,7 @@ def environment_rollback_view(request: Request, project_key: str, env_slug: str)
     Rolls back an environment to a historical revision number, creating a new revision (vN+1).
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
     environment = get_object_or_404(Environment, project=project, slug=env_slug)
 
     _, _, write_mode = get_effective_env_permission(actor, environment)
@@ -1240,7 +1293,7 @@ def environment_promote_view(request: Request, project_key: str):
           and routing through ChangeProposal if the actor requires approval on target_env).
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
 
     source_slug = request.query_params.get("source") or request.data.get("source_env") or "development"
     target_slug = request.query_params.get("target") or request.data.get("target_env") or "staging"
@@ -1370,7 +1423,7 @@ def proposal_review_view(request: Request, project_key: str, proposal_id: str):
     Allows the Project Owner/Admin (Andrew) to Approve or Reject a collaborator's pending ChangeProposal.
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
     proposal = get_object_or_404(
         ChangeProposal, id=proposal_id, environment__project=project
     )
@@ -1416,7 +1469,7 @@ def project_members_permissions_view(request: Request, project_key: str):
     - DELETE: Andrew revokes a collaborator's membership.
     """
     actor = get_current_actor(request)
-    project = _resolve_project(project_key)
+    project = _resolve_project(project_key, actor)
 
     if request.method == "GET":
         return project_detail_view(request._request, project_key)
@@ -1622,13 +1675,21 @@ def tokens_and_machines_view(request: Request):
         kind = request.data.get("kind", "api_token")
         name = (request.data.get("name") or "CLI Token").strip()
         project_slug = request.data.get("project_slug")
+        allowed_projects = Project.objects.filter(
+            models_Q_for_actor(actor, workspace)
+        ).distinct()
         project = (
-            Project.objects.filter(slug=project_slug).first()
+            allowed_projects.filter(slug=project_slug).first()
             if project_slug
-            else Project.objects.first()
+            else allowed_projects.first()
         )
 
         if kind == "machine_identity":
+            if not project:
+                return Response(
+                    {"error": "Create a project in your workspace first before issuing a machine identity."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             env_slug = request.data.get("environment_slug") or "production"
             env_obj = get_object_or_404(Environment, project=project, slug=env_slug)
             raw_secret = f"vlt_mch_{project.slug}_{env_obj.slug}_{secrets.token_hex(16)}"
@@ -1693,7 +1754,9 @@ def tokens_and_machines_view(request: Request):
         token_id = request.data.get("id") or request.query_params.get("id")
         kind = request.data.get("kind") or request.query_params.get("kind") or "api_token"
         if kind == "machine_identity":
-            m = get_object_or_404(MachineIdentity, id=token_id)
+            m = get_object_or_404(
+                MachineIdentity, id=token_id, project__workspace=workspace
+            )
             m.is_revoked = True
             m.save(update_fields=["is_revoked"])
             record_audit_event(
@@ -1705,7 +1768,7 @@ def tokens_and_machines_view(request: Request):
                 summary=f"Revoked machine identity '{m.name}'",
             )
         else:
-            t = get_object_or_404(ApiToken, id=token_id)
+            t = get_object_or_404(ApiToken, id=token_id, workspace=workspace)
             t.is_revoked = True
             t.save(update_fields=["is_revoked"])
             record_audit_event(

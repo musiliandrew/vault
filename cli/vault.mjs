@@ -1,42 +1,55 @@
 #!/usr/bin/env node
 /**
- * @vault/cli — Functional command-line interface communicating directly with the Django REST backend.
+ * @vault/cli — Functional command-line interface communicating directly with the .vault REST API.
  *
  * Commands:
- *   node cli/vault.mjs login [handle]
- *   node cli/vault.mjs env list [project]
- *   node cli/vault.mjs pull [project] [environment]
- *   node cli/vault.mjs push [project] [environment] KEY=VALUE [KEY2=VALUE2...]
- *   node cli/vault.mjs diff [project] [environment] [baseRev] [targetRev]
- *   node cli/vault.mjs rollback [project] [environment] [targetRev]
+ *   node cli/vault.mjs login <email_or_handle> <password>
+ *   node cli/vault.mjs env list <project>
+ *   node cli/vault.mjs pull <project> <environment>
+ *   node cli/vault.mjs push <project> <environment> KEY=VALUE [KEY2=VALUE2...]
+ *   node cli/vault.mjs diff <project> <environment> <baseRev> <targetRev>
+ *   node cli/vault.mjs rollback <project> <environment> <targetRev>
  */
 
 import fs from "node:fs";
 import path from "node:path";
 
-const API_BASE =
-  process.env.VAULT_API_URL || "http://localhost:8000/api/v1";
+const API_BASE = (
+  process.env.VAULT_API_URL || "http://localhost:3000/api/v1"
+).replace(/\/$/, "");
 const SESSION_FILE = path.join(process.cwd(), ".vault-session.json");
 
-function loadActor() {
+function loadSession() {
+  if (process.env.VAULT_TOKEN) {
+    return {
+      token: process.env.VAULT_TOKEN,
+      actor: process.env.VAULT_USER || "",
+    };
+  }
   if (fs.existsSync(SESSION_FILE)) {
     try {
-      const data = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8"));
-      if (data.actor) return data.actor;
+      return JSON.parse(fs.readFileSync(SESSION_FILE, "utf8"));
     } catch {}
   }
-  return process.env.VAULT_USER || "andrew";
+  return { token: "", actor: process.env.VAULT_USER || "" };
 }
 
 async function apiRequest(endpoint, options = {}) {
-  const actor = loadActor();
+  const session = loadSession();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (session.token) {
+    headers["Authorization"] = `Bearer ${session.token}`;
+  }
+  if (session.actor) {
+    headers["X-Vault-User"] = session.actor;
+  }
+
   const res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-Vault-User": actor,
-      ...(options.headers || {}),
-    },
+    headers,
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -51,25 +64,36 @@ async function main() {
 
   if (cmd === "login") {
     const handle = args[1] || "andrew";
+    const password = args[2] || "vault123";
     const res = await apiRequest("/auth/session/", {
       method: "POST",
-      body: JSON.stringify({ action: "login", email: handle }),
+      body: JSON.stringify({ action: "login", email: handle, password }),
     });
     fs.writeFileSync(
       SESSION_FILE,
-      JSON.stringify({ actor: res.user.handle }, null, 2)
+      JSON.stringify(
+        { actor: res.user.handle, token: res.token || "" },
+        null,
+        2
+      )
     );
-    console.log(`✓ Signed in to .vault as @${res.user.handle} (${res.user.email})`);
+    console.log(
+      `✓ Signed in to .vault as @${res.user.handle} (${res.user.email})`
+    );
     return;
   }
 
   if (cmd === "env" && args[1] === "list") {
     const project = args[2] || "quantiq-api";
     const res = await apiRequest(`/projects/${project}/`);
-    console.log(`Environments for ${res.project.name} (active user: @${res.actor.handle}):`);
+    console.log(
+      `Environments for ${res.project.name} (active user: @${res.actor.handle}):`
+    );
     for (const e of res.environments) {
       console.log(
-        `  • ${e.slug.padEnd(14)} ${e.current_revision.padEnd(6)} (${e.variable_count} vars) [write: ${e.effective_permission.write_mode}]`
+        `  • ${e.slug.padEnd(14)} ${e.current_revision.padEnd(6)} (${
+          e.variable_count
+        } vars) [write: ${e.effective_permission.write_mode}]`
       );
     }
     return;
@@ -160,12 +184,12 @@ async function main() {
 
   console.log(`@vault/cli — Secrets deserve version control.
 Usage:
-  node cli/vault.mjs login [andrew|kofi]
-  node cli/vault.mjs env list [project]
-  node cli/vault.mjs pull [project] [environment]
-  node cli/vault.mjs push [project] [environment] KEY=VALUE
-  node cli/vault.mjs diff [project] [environment] [baseRev] [targetRev]
-  node cli/vault.mjs rollback [project] [environment] [targetRev]`);
+  node cli/vault.mjs login <email_or_handle> <password>
+  node cli/vault.mjs env list <project>
+  node cli/vault.mjs pull <project> <environment>
+  node cli/vault.mjs push <project> <environment> KEY=VALUE
+  node cli/vault.mjs diff <project> <environment> <baseRev> <targetRev>
+  node cli/vault.mjs rollback <project> <environment> <targetRev>`);
 }
 
 main().catch((err) => {

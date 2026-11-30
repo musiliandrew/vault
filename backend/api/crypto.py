@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 CURRENT_KEK_VERSION = os.environ.get("VAULT_KMS_KEY_VERSION", "kms-kek-v1")
+IS_DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
 
 
 @dataclass
@@ -26,12 +27,17 @@ class EncryptedEnvelope:
 
 def _get_kms_kek(kek_version: str = CURRENT_KEK_VERSION) -> bytes:
     """
-    Derives a 256-bit Key Encryption Key (KEK) from KMS master key configuration
-    or explicit development KMS adapter.
+    Derives a 256-bit Key Encryption Key (KEK) from KMS master key configuration.
+    Fails fast if VAULT_KMS_MASTER_KEY is missing in production (DJANGO_DEBUG=false).
     """
-    root_material = os.environ.get(
-        "VAULT_KMS_MASTER_KEY",
-        "vault-django-kms-dev-adapter-master-key-do-not-use-in-prod-99a8b7",
+    configured_key = os.environ.get("VAULT_KMS_MASTER_KEY")
+    if not configured_key and not IS_DEBUG:
+        raise RuntimeError(
+            "CRITICAL: VAULT_KMS_MASTER_KEY environment variable must be set in production."
+        )
+    root_material = (
+        configured_key
+        or "vault-django-kms-dev-adapter-master-key-do-not-use-in-prod-99a8b7"
     ).encode("utf-8")
     return hmac.new(
         root_material,
@@ -41,12 +47,16 @@ def _get_kms_kek(kek_version: str = CURRENT_KEK_VERSION) -> bytes:
 
 
 def _get_fingerprint_hmac_key() -> bytes:
-    root_material = os.environ.get(
-        "VAULT_HMAC_FINGERPRINT_KEY",
-        os.environ.get(
-            "VAULT_KMS_MASTER_KEY",
-            "vault-django-hmac-fingerprint-dev-secret-key-88c7d6",
-        ),
+    configured_hmac = os.environ.get("VAULT_HMAC_FINGERPRINT_KEY") or os.environ.get(
+        "VAULT_KMS_MASTER_KEY"
+    )
+    if not configured_hmac and not IS_DEBUG:
+        raise RuntimeError(
+            "CRITICAL: VAULT_HMAC_FINGERPRINT_KEY environment variable must be set in production."
+        )
+    root_material = (
+        configured_hmac
+        or "vault-django-hmac-fingerprint-dev-secret-key-88c7d6"
     ).encode("utf-8")
     return hmac.new(
         root_material,
