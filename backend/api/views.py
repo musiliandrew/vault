@@ -748,6 +748,23 @@ def dashboard_overview_view(request: Request):
         pending_count = ChangeProposal.objects.filter(
             environment__project=p, status="PENDING"
         ).count()
+        env_items = [
+            {
+                "id": str(e.id),
+                "name": e.name,
+                "slug": e.slug,
+                "env_type": e.env_type,
+                "current_revision": f"v{e.current_revision_number}",
+                "variable_count": EnvironmentVariable.objects.filter(
+                    environment=e
+                ).count(),
+            }
+            for e in envs
+        ]
+        folder_items = _serialize_project_folders(p)
+        total_variable_count = sum(
+            e["variable_count"] for e in env_items
+        ) + sum(f["variable_count"] for f in folder_items)
 
         project_cards.append(
             {
@@ -758,6 +775,8 @@ def dashboard_overview_view(request: Request):
                 "framework": p.framework,
                 "repository_url": p.repository_url,
                 "environment_count": envs.count(),
+                "folder_count": len(folder_items),
+                "total_variable_count": total_variable_count,
                 "member_count": member_count,
                 "pending_proposals_count": pending_count,
                 "updated_at": p.updated_at.isoformat(),
@@ -767,19 +786,8 @@ def dashboard_overview_view(request: Request):
                 "latest_environment": latest_rev.environment.slug
                 if latest_rev
                 else "development",
-                "environments": [
-                    {
-                        "id": str(e.id),
-                        "name": e.name,
-                        "slug": e.slug,
-                        "env_type": e.env_type,
-                        "current_revision": f"v{e.current_revision_number}",
-                        "variable_count": EnvironmentVariable.objects.filter(
-                            environment=e
-                        ).count(),
-                    }
-                    for e in envs
-                ],
+                "environments": env_items,
+                "folders": folder_items,
             }
         )
 

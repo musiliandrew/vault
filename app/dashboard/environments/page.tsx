@@ -60,6 +60,42 @@ export default function GlobalEnvironmentsPage() {
                 </Link>
               ))}
             </div>
+            {p.folders?.length > 0 && (
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-ink-2">
+                  Folders ({p.folders.length})
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {p.folders.map((f: any) => (
+                    <Link
+                      key={f.id}
+                      href={`/dashboard/projects/${p.slug}/environments/${f.env_slug}`}
+                      className="rounded-md border border-line bg-bg p-3.5 transition-colors hover:border-accent"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-mono text-xs">
+                        <span className="flex items-center gap-1.5 truncate font-semibold text-ink">
+                          <svg
+                            className="h-3.5 w-3.5 shrink-0 text-accent"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            aria-hidden="true"
+                          >
+                            <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h3.62a1.5 1.5 0 0 1 1.06.44l1.38 1.38c.19.19.44.3.71.3h6.23A1.5 1.5 0 0 1 18 7.62v6.88A1.5 1.5 0 0 1 16.5 16h-13A1.5 1.5 0 0 1 2 14.5v-9Z" />
+                          </svg>
+                          <span className="truncate">{f.path}</span>
+                        </span>
+                        <span className="shrink-0 text-accent">
+                          {f.current_revision}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 font-mono text-xs text-ink-2">
+                        {f.variable_count} encrypted variables
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

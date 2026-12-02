@@ -157,6 +157,10 @@ function DashboardLayoutInner({
       label: `Open ${p.name} / ${e.slug} (${e.current_revision})`,
       href: `/dashboard/projects/${p.slug}/environments/${e.slug}`,
     })),
+    ...(p.folders || []).map((f: any) => ({
+      label: `Open Folder ${p.name} / ${f.path} (${f.current_revision})`,
+      href: `/dashboard/projects/${p.slug}/environments/${f.env_slug}`,
+    })),
   ]);
 
   const cmdActions = [
