@@ -11,8 +11,12 @@ Django REST Framework API endpoints for .vault:
 """
 
 import hashlib
+import json
 import os
 import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from typing import Dict
 from django.conf import settings
@@ -366,6 +370,254 @@ def auth_session_view(request: Request):
         summary=f"@{user.handle} signed in to .vault",
     )
     return Response({"user": serialize_user(user), "token": session_token})
+
+
+OAUTH_PROVIDER_CONFIG = {
+    "google": {
+        "label": "Google",
+        "client_id_env": "GOOGLE_OAUTH_CLIENT_ID",
+        "client_secret_env": "GOOGLE_OAUTH_CLIENT_SECRET",
+        "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token_url": "https://oauth2.googleapis.com/token",
+        "userinfo_url": "https://openidconnect.googleapis.com/v1/userinfo",
+        "scope": "openid email profile",
+    },
+    "github": {
+        "label": "GitHub",
+        "client_id_env": "GITHUB_OAUTH_CLIENT_ID",
+        "client_secret_env": "GITHUB_OAUTH_CLIENT_SECRET",
+        "authorize_url": "https://github.com/login/oauth/authorize",
+        "token_url": "https://github.com/login/oauth/access_token",
+        "userinfo_url": "https://api.github.com/user",
+        "scope": "read:user user:email",
+    },
+}
+
+
+def _get_oauth_credentials(provider: str):
+    cfg = OAUTH_PROVIDER_CONFIG.get(provider)
+    if not cfg:
+        return None, "", ""
+    client_id = (os.environ.get(cfg["client_id_env"]) or "").strip()
+    client_secret = (os.environ.get(cfg["client_secret_env"]) or "").strip()
+    return cfg, client_id, client_secret
+
+
+@api_view(["GET", "POST"])
+def oauth_start_view(request: Request):
+    """
+    GET: Returns availability status for Google and GitHub OAuth providers.
+    POST: Starts OAuth sign-in for `google` or `github`. Returns `coming_soon: true`
+          when provider credentials are not configured in environment variables.
+    """
+    ensure_seeded_database()
+
+    if request.method == "GET":
+        providers = {}
+        for key, cfg in OAUTH_PROVIDER_CONFIG.items():
+            _, cid, csec = _get_oauth_credentials(key)
+            configured = bool(cid and csec)
+            providers[key] = {
+                "label": cfg["label"],
+                "available": configured,
+                "coming_soon": not configured,
+            }
+        return Response({"providers": providers})
+
+    provider = (request.data.get("provider") or "").strip().lower()
+    cfg, client_id, client_secret = _get_oauth_credentials(provider)
+    if not cfg:
+        return Response(
+            {"error": "Unsupported OAuth provider. Expected 'google' or 'github'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not client_id or not client_secret:
+        return Response(
+            {
+                "provider": provider,
+                "label": cfg["label"],
+                "available": False,
+                "coming_soon": True,
+                "message": f"Continue with {cfg['label']} — Coming Soon",
+            }
+        )
+
+    redirect_base = (
+        os.environ.get("OAUTH_REDIRECT_BASE_URL") or "http://localhost:3000"
+    ).rstrip("/")
+    redirect_uri = f"{redirect_base}/auth/callback/{provider}"
+    state = secrets.token_urlsafe(24)
+
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "scope": cfg["scope"],
+        "state": state,
+    }
+    if provider == "google":
+        params["response_type"] = "code"
+        params["access_type"] = "online"
+        params["prompt"] = "select_account"
+
+    authorize_url = f"{cfg['authorize_url']}?{urllib.parse.urlencode(params)}"
+    return Response(
+        {
+            "provider": provider,
+            "label": cfg["label"],
+            "available": True,
+            "coming_soon": False,
+            "authorize_url": authorize_url,
+            "state": state,
+        }
+    )
+
+
+@api_view(["POST"])
+def oauth_callback_view(request: Request):
+    """
+    Exchanges an OAuth authorization code for a Google/GitHub user profile,
+    provisions or locates the corresponding .vault User + Workspace, and issues a session token.
+    """
+    ensure_seeded_database()
+
+    provider = (request.data.get("provider") or "").strip().lower()
+    code = (request.data.get("code") or "").strip()
+    cfg, client_id, client_secret = _get_oauth_credentials(provider)
+
+    if not cfg:
+        return Response(
+            {"error": "Unsupported OAuth provider."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not client_id or not client_secret:
+        return Response(
+            {
+                "provider": provider,
+                "available": False,
+                "coming_soon": True,
+                "message": f"Continue with {cfg['label']} — Coming Soon",
+            }
+        )
+    if not code:
+        return Response(
+            {"error": "Missing OAuth authorization code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    redirect_base = (
+        os.environ.get("OAUTH_REDIRECT_BASE_URL") or "http://localhost:3000"
+    ).rstrip("/")
+    redirect_uri = f"{redirect_base}/auth/callback/{provider}"
+
+    token_payload = urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "code": code,
+            "redirect_uri": redirect_uri,
+            **({"grant_type": "authorization_code"} if provider == "google" else {}),
+        }
+    ).encode("utf-8")
+
+    try:
+        token_req = urllib.request.Request(
+            cfg["token_url"],
+            data=token_payload,
+            headers={
+                "Accept": "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(token_req, timeout=10) as resp:
+            token_data = json.loads(resp.read().decode("utf-8"))
+        access_token = token_data.get("access_token")
+        if not access_token:
+            return Response(
+                {"error": f"Failed to obtain access token from {cfg['label']}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        profile_req = urllib.request.Request(
+            cfg["userinfo_url"],
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/json",
+                "User-Agent": "vault-oauth",
+            },
+        )
+        with urllib.request.urlopen(profile_req, timeout=10) as resp:
+            profile = json.loads(resp.read().decode("utf-8"))
+
+        email = (profile.get("email") or "").strip().lower()
+        display_name = (
+            profile.get("name") or profile.get("login") or ""
+        ).strip()
+
+        if provider == "github" and not email:
+            emails_req = urllib.request.Request(
+                "https://api.github.com/user/emails",
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Accept": "application/json",
+                    "User-Agent": "vault-oauth",
+                },
+            )
+            with urllib.request.urlopen(emails_req, timeout=10) as resp:
+                emails = json.loads(resp.read().decode("utf-8"))
+            primary = next(
+                (e for e in emails if e.get("primary") and e.get("verified")),
+                None,
+            ) or next((e for e in emails if e.get("verified")), None)
+            if primary:
+                email = (primary.get("email") or "").strip().lower()
+
+        if not email:
+            return Response(
+                {"error": f"Could not retrieve a verified email from {cfg['label']}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError):
+        return Response(
+            {"error": f"Unable to complete {cfg['label']} authentication."},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    user = User.objects.filter(email__iexact=email).first()
+    created = False
+    if not user:
+        handle = slugify(display_name or email.split("@")[0] or "dev").replace("-", "")
+        if not handle:
+            handle = f"dev{secrets.token_hex(2)}"
+        base_handle = handle
+        counter = 1
+        while User.objects.filter(handle=handle).exists():
+            counter += 1
+            handle = f"{base_handle}{counter}"
+        with transaction.atomic():
+            user = User.objects.create(
+                username=handle,
+                handle=handle,
+                email=email,
+                name=display_name or handle.capitalize(),
+                onboarded=False,
+            )
+            user.set_unusable_password()
+            user.save()
+            created = True
+
+    ws = _get_actor_workspace(user)
+    session_token = _issue_session_token(user, ws)
+    record_audit_event(
+        workspace=ws,
+        actor=user,
+        event_type="auth.oauth_register" if created else "auth.oauth_login",
+        summary=f"@{user.handle} authenticated with {cfg['label']}",
+    )
+    return Response(
+        {"user": serialize_user(user), "token": session_token, "created": created}
+    )
 
 
 @api_view(["POST"])

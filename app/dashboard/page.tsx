@@ -105,7 +105,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/projects/new"
-            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-bg transition-colors hover:bg-[#a3b1ff]"
+            className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-bg transition-colors hover:bg-accent-hover"
           >
             + New project
           </Link>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
               </p>
               <Link
                 href="/dashboard/projects/new"
-                className="mt-4 inline-block rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg"
+                className="mt-4 inline-block rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
               >
                 + Create first project
               </Link>

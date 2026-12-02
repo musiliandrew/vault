@@ -3,6 +3,8 @@ from . import views
 
 urlpatterns = [
     path("auth/session/", views.auth_session_view, name="auth-session"),
+    path("auth/oauth/", views.oauth_start_view, name="auth-oauth-start"),
+    path("auth/oauth/callback/", views.oauth_callback_view, name="auth-oauth-callback"),
     path("onboarding/complete/", views.onboarding_complete_view, name="onboarding-complete"),
     path("dashboard/", views.dashboard_overview_view, name="dashboard-overview"),
     path("projects/", views.projects_list_create_view, name="projects-list-create"),

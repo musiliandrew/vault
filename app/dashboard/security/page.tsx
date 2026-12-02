@@ -84,7 +84,7 @@ export default function SecurityCenterPage() {
           type="button"
           disabled={rotating}
           onClick={handleRotateKms}
-          className="rounded-md bg-accent px-4 py-2 font-mono text-xs font-medium text-bg hover:bg-[#a3b1ff] disabled:opacity-50"
+          className="rounded-md bg-accent px-4 py-2 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
           {rotating
             ? "Re-wrapping DEKs..."

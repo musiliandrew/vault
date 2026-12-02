@@ -209,7 +209,7 @@ export default function ProjectDetailPage({
           </button>
           <Link
             href={`/dashboard/projects/${project.slug}/members`}
-            className="rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-bg hover:bg-[#a3b1ff]"
+            className="rounded-md bg-accent px-3.5 py-1.5 text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
           >
             Team & Approval Rules ({members.length})
           </Link>
@@ -495,7 +495,7 @@ export default function ProjectDetailPage({
                 </Link>
                 <Link
                   href={`/dashboard/projects/${project.slug}/environments/${e.slug}`}
-                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg"
+                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
                 >
                   Manage variables →
                 </Link>
@@ -575,7 +575,7 @@ export default function ProjectDetailPage({
             </div>
             <button
               type="submit"
-              className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg"
+              className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
             >
               Save changes
             </button>
@@ -606,11 +606,11 @@ export default function ProjectDetailPage({
       {/* Delete Project Confirmation Modal */}
       {deleteModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
           onClick={() => !deleting && setDeleteModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-bad/50 bg-bg-2 p-6 shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-bad/40 bg-bg p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -636,11 +636,11 @@ export default function ProjectDetailPage({
               <div>
                 <label className="block text-xs text-ink-2">
                   To confirm, type{" "}
-                  <code className="select-all rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink">
+                  <code className="select-all rounded border border-line bg-bg-2 px-1.5 py-0.5 font-mono text-xs text-ink">
                     {project.name}
                   </code>{" "}
                   (or{" "}
-                  <code className="select-all rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-bad">
+                  <code className="select-all rounded border border-line bg-bg-2 px-1.5 py-0.5 font-mono text-xs text-bad">
                     Delete {project.name}
                   </code>
                   ) below:
@@ -651,7 +651,7 @@ export default function ProjectDetailPage({
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
                   placeholder={project.name}
-                  className="mt-2 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/50 focus:border-bad focus:outline-none"
+                  className="mt-2 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/60 focus:border-bad focus:outline-none"
                 />
               </div>
 
@@ -660,7 +660,7 @@ export default function ProjectDetailPage({
                   type="button"
                   disabled={deleting}
                   onClick={() => setDeleteModalOpen(false)}
-                  className="rounded-md border border-line px-3.5 py-1.5 text-xs text-ink-2 hover:text-ink"
+                  className="rounded-md border border-line px-3.5 py-1.5 text-xs text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
@@ -692,14 +692,14 @@ export default function ProjectDetailPage({
       {/* Environment Promotion Modal (Section 11) */}
       {promoteModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
           onClick={() => setPromoteModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl rounded-lg border border-line bg-bg-2 p-6 shadow-2xl"
+            className="w-full max-w-xl rounded-lg border border-line bg-bg p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold">
+            <h3 className="text-lg font-semibold text-ink">
               Promote configuration between environments
             </h3>
             <p className="mt-1 text-xs text-ink-2">
@@ -719,7 +719,7 @@ export default function ProjectDetailPage({
                     setSourceEnv(e.target.value);
                     loadPromotionPreview(e.target.value, targetEnv);
                   }}
-                  className="mt-1 w-full rounded border border-line bg-bg px-2.5 py-1.5 font-mono text-xs text-ink"
+                  className="mt-1 w-full rounded border border-line bg-bg px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
                 >
                   {environments.map((e: any) => (
                     <option key={e.slug} value={e.slug}>
@@ -738,7 +738,7 @@ export default function ProjectDetailPage({
                     setTargetEnv(e.target.value);
                     loadPromotionPreview(sourceEnv, e.target.value);
                   }}
-                  className="mt-1 w-full rounded border border-line bg-bg px-2.5 py-1.5 font-mono text-xs text-ink"
+                  className="mt-1 w-full rounded border border-line bg-bg px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
                 >
                   {environments.map((e: any) => (
                     <option key={e.slug} value={e.slug}>
@@ -757,7 +757,7 @@ export default function ProjectDetailPage({
               </div>
             )}
 
-            <div className="mt-4 max-h-60 overflow-y-auto rounded border border-line bg-bg p-3">
+            <div className="mt-4 max-h-60 overflow-y-auto rounded border border-line bg-bg-2 p-3">
               {promotePreview?.candidates?.length === 0 ? (
                 <p className="font-mono text-xs text-ink-2">
                   No differences detected between {sourceEnv} and {targetEnv}.
@@ -769,7 +769,7 @@ export default function ProjectDetailPage({
                     return (
                       <li
                         key={c.key}
-                        className="flex items-center justify-between gap-2 rounded border border-line bg-bg-2 px-3 py-2 font-mono text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-line bg-bg px-3 py-2 font-mono text-xs"
                       >
                         <label className="flex cursor-pointer items-center gap-2">
                           <input
@@ -814,7 +814,7 @@ export default function ProjectDetailPage({
               <button
                 type="button"
                 onClick={() => setPromoteModalOpen(false)}
-                className="rounded border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                className="rounded border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-surface hover:text-ink"
               >
                 Cancel
               </button>
@@ -822,7 +822,7 @@ export default function ProjectDetailPage({
                 type="button"
                 disabled={selectedPromoteKeys.length === 0}
                 onClick={handleExecutePromote}
-                className="rounded bg-accent px-4 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-40"
+                className="rounded bg-accent px-4 py-1.5 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-40"
               >
                 Promote {selectedPromoteKeys.length} key(s) → {targetEnv}
               </button>

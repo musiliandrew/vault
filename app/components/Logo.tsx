@@ -16,8 +16,8 @@ export function LogoMark({ size = 20 }: { size?: number }) {
         width="21"
         height="21"
         rx="5"
-        fill="#101318"
-        stroke="#252B36"
+        fill="#FFFFFF"
+        stroke="#DDE2EB"
         strokeWidth="1.5"
       />
       {/* Inner geometric vault recess */}
@@ -27,16 +27,16 @@ export function LogoMark({ size = 20 }: { size?: number }) {
         width="14.5"
         height="14.5"
         rx="2.75"
-        stroke="#8B9CFF"
-        strokeOpacity="0.32"
+        stroke="#4F46E5"
+        strokeOpacity="0.28"
         strokeWidth="1.2"
       />
       {/* Distinctive geometric dot (top-left terminal/vault pin) */}
-      <rect x="7" y="7" width="3.2" height="3.2" rx="0.8" fill="#8B9CFF" />
+      <rect x="7" y="7" width="3.2" height="3.2" rx="0.8" fill="#4F46E5" />
       {/* Vault precision V-latch / terminal cursor geometry */}
       <path
         d="M8 12.75L11.25 16.5L16.5 8.75"
-        stroke="#F2F4F7"
+        stroke="#0D1321"
         strokeWidth="1.85"
         strokeLinecap="square"
         strokeLinejoin="miter"
@@ -75,7 +75,7 @@ export function Logo({
       <span className="inline-flex items-baseline">
         <span
           aria-hidden="true"
-          className="mr-[2px] inline-block rounded-[1.5px] bg-accent shadow-[0_0_10px_rgba(139,156,255,0.45)]"
+          className="mr-[2px] inline-block rounded-[1.5px] bg-accent shadow-[0_0_8px_rgba(79,70,229,0.28)]"
           style={{ width: dotSize, height: dotSize }}
         />
         <span aria-hidden="true">vault</span>

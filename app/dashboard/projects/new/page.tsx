@@ -167,7 +167,7 @@ export default function NewProjectPage() {
           <button
             type="submit"
             disabled={loading}
-            className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-[#a3b1ff] disabled:opacity-50"
+            className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {loading ? "Creating project..." : "Create project →"}
           </button>

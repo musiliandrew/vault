@@ -228,7 +228,7 @@ export function FolderManager({
           <button
             type="button"
             onClick={() => openCreate(null)}
-            className="rounded-md bg-accent px-3 py-1.5 font-mono text-xs font-medium text-bg hover:bg-[#a3b1ff]"
+            className="rounded-md bg-accent px-3 py-1.5 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
           >
             + New folder
           </button>
@@ -257,11 +257,11 @@ export function FolderManager({
       {/* Create Folder Modal */}
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
           onClick={() => !busy && setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-lg border border-line bg-bg-2 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-lg border border-line bg-bg p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-semibold text-ink">New folder</h3>
@@ -283,21 +283,21 @@ export function FolderManager({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="folder-name"
-                className="w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/50 focus:border-accent focus:outline-none"
+                className="w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/60 focus:border-accent focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy || !newName.trim()}
-                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-40"
+                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-40"
                 >
                   {busy ? "Creating..." : "Create"}
                 </button>
@@ -310,11 +310,11 @@ export function FolderManager({
       {/* Rename Folder Modal */}
       {renameTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
           onClick={() => !busy && setRenameTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-lg border border-line bg-bg-2 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-lg border border-line bg-bg p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-semibold text-ink">Rename folder</h3>
@@ -337,14 +337,14 @@ export function FolderManager({
                   type="button"
                   disabled={busy}
                   onClick={() => setRenameTarget(null)}
-                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy || !renameValue.trim()}
-                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-40"
+                  className="rounded-md bg-accent px-3.5 py-1.5 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-40"
                 >
                   {busy ? "Saving..." : "Save"}
                 </button>
@@ -357,11 +357,11 @@ export function FolderManager({
       {/* Delete Folder Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-4 backdrop-blur-[2px]"
           onClick={() => !busy && setDeleteTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-lg border border-bad/50 bg-bg-2 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-lg border border-bad/40 bg-bg p-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-semibold text-bad">
@@ -376,7 +376,7 @@ export function FolderManager({
               <div>
                 <label className="block font-mono text-xs text-ink-2">
                   Type{" "}
-                  <code className="select-all rounded border border-line bg-bg px-1 py-0.5 text-ink">
+                  <code className="select-all rounded border border-line bg-bg-2 px-1 py-0.5 text-ink">
                     {deleteTarget.name}
                   </code>
                 </label>
@@ -386,7 +386,7 @@ export function FolderManager({
                   value={deleteConfirm}
                   onChange={(e) => setDeleteConfirm(e.target.value)}
                   placeholder={deleteTarget.name}
-                  className="mt-2 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/50 focus:border-bad focus:outline-none"
+                  className="mt-2 w-full rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2/60 focus:border-bad focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -394,14 +394,14 @@ export function FolderManager({
                   type="button"
                   disabled={busy}
                   onClick={() => setDeleteTarget(null)}
-                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 hover:text-ink"
+                  className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busy || deleteConfirm.trim() !== deleteTarget.name}
-                  className="rounded-md bg-bad px-3.5 py-1.5 font-mono text-xs font-medium text-bg disabled:opacity-35"
+                  className="rounded-md bg-bad px-3.5 py-1.5 font-mono text-xs font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-35"
                 >
                   {busy ? "Deleting..." : "Delete"}
                 </button>

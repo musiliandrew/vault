@@ -198,7 +198,7 @@ export default function EnvironmentHistoryPage({
                     setBaseRev(b);
                     if (targetRev) loadComparison(b, targetRev);
                   }}
-                  className="rounded border border-line bg-bg px-2.5 py-1 text-ink"
+                  className="rounded border border-line bg-bg px-2.5 py-1 text-ink focus:border-accent focus:outline-none"
                 >
                   {revisions.map((r: any) => (
                     <option key={r.id} value={r.revision_number}>
@@ -217,7 +217,7 @@ export default function EnvironmentHistoryPage({
                     setTargetRev(t);
                     if (baseRev) loadComparison(baseRev, t);
                   }}
-                  className="rounded border border-line bg-bg px-2.5 py-1 text-ink"
+                  className="rounded border border-line bg-bg px-2.5 py-1 text-ink focus:border-accent focus:outline-none"
                 >
                   {revisions.map((r: any) => (
                     <option key={r.id} value={r.revision_number}>

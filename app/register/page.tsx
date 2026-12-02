@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "../components/Logo";
+import { OAuthButtons } from "../components/OAuthButtons";
 import { setAuthSession, vaultFetch } from "../lib/api";
 
 export default function RegisterPage() {
@@ -11,11 +12,16 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -49,24 +55,20 @@ export default function RegisterPage() {
       </div>
 
       <div className="mx-auto w-full max-w-md">
-        <div className="rounded-lg border border-line bg-bg-2 p-6 sm:p-8">
-          <div className="inline-flex items-center gap-1.5 rounded border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-accent">
-            Free for individual developers
-          </div>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight">
+        <div className="rounded-lg border border-line bg-bg-2 p-6 shadow-sm sm:p-8">
+          <h1 className="text-2xl font-semibold tracking-tight">
             Create your .vault account
           </h1>
-          <p className="mt-1.5 text-sm text-ink-2">
-            Store, version, and share your environment configurations securely.
-          </p>
+
+          <OAuthButtons />
 
           {error && (
-            <div className="mt-4 rounded-md border border-bad/40 bg-bad/10 px-3 py-2.5 text-xs text-bad">
+            <div className="mb-4 rounded-md border border-bad/40 bg-bad/10 px-3 py-2.5 text-xs text-bad">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleRegister} className="mt-6 space-y-4">
+          <form onSubmit={handleRegister} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-ink-2">
                 Full name
@@ -110,12 +112,34 @@ export default function RegisterPage() {
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-medium text-ink-2">
+                Confirm password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                className={`mt-1.5 w-full rounded-md border bg-bg px-3 py-2 font-mono text-sm text-ink placeholder:text-ink-2 focus:outline-none ${
+                  confirmPassword && confirmPassword !== password
+                    ? "border-bad focus:border-bad"
+                    : "border-line focus:border-accent"
+                }`}
+              />
+              {confirmPassword && confirmPassword !== password && (
+                <p className="mt-1 text-xs text-bad">Passwords do not match.</p>
+              )}
+            </div>
+
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-[#a3b1ff] disabled:opacity-50"
+              className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
-              {loading ? "Creating vault..." : "Create account & continue →"}
+              {loading ? "Creating account..." : "Create account"}
             </button>
           </form>
 
@@ -128,9 +152,7 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-6xl text-center font-mono text-xs text-ink-2">
-        No credit card required · Unlimited personal projects
-      </div>
+      <div />
     </div>
   );
 }

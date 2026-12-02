@@ -317,7 +317,7 @@ export function AppMockup() {
 
   return (
     <div
-      className="overflow-hidden rounded-lg border border-line bg-bg-2 text-[13px] shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)]"
+      className="overflow-hidden rounded-lg border border-line bg-bg-2 text-[13px] shadow-[0_20px_50px_-20px_rgba(15,23,42,0.14)]"
       role="region"
       aria-label="Interactive preview of the .vault dashboard showing the quantiq-api project"
     >

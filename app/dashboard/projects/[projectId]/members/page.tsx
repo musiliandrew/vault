@@ -181,7 +181,7 @@ export default function ProjectMembersPermissionsPage({
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="teammate@company.com"
-              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 font-mono text-xs text-ink"
+              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2 focus:border-accent focus:outline-none"
             />
           </div>
           <div>
@@ -191,7 +191,7 @@ export default function ProjectMembersPermissionsPage({
               value={inviteName}
               onChange={(e) => setInviteName(e.target.value)}
               placeholder="e.g. Sarah Kim"
-              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 text-xs text-ink"
+              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 text-xs text-ink placeholder:text-ink-2 focus:border-accent focus:outline-none"
             />
           </div>
           <div>
@@ -199,7 +199,7 @@ export default function ProjectMembersPermissionsPage({
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
-              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 font-mono text-xs text-ink"
+              className="mt-1.5 w-full rounded border border-line bg-bg px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
             >
               <option value="DEVELOPER">Developer (Granular Env Rules)</option>
               <option value="ADMIN">Admin (Full Write & Approve)</option>
@@ -252,7 +252,7 @@ export default function ProjectMembersPermissionsPage({
         <div className="flex justify-end">
           <button
             type="submit"
-            className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg hover:bg-[#a3b1ff]"
+            className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
           >
             + Add collaborator & apply rules
           </button>

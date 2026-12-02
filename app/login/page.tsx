@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "../components/Logo";
+import { OAuthButtons } from "../components/OAuthButtons";
 import { setAuthSession, vaultFetch } from "../lib/api";
 
 export default function LoginPage() {
@@ -43,21 +44,20 @@ export default function LoginPage() {
       </div>
 
       <div className="mx-auto w-full max-w-md">
-        <div className="rounded-lg border border-line bg-bg-2 p-6 sm:p-8">
+        <div className="rounded-lg border border-line bg-bg-2 p-6 shadow-sm sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight">
             Sign in to .vault
           </h1>
-          <p className="mt-1.5 text-sm text-ink-2">
-            Access your encrypted projects, environments, and revision history.
-          </p>
+
+          <OAuthButtons />
 
           {error && (
-            <div className="mt-4 rounded-md border border-bad/40 bg-bad/10 px-3 py-2.5 text-xs text-bad">
+            <div className="mb-4 rounded-md border border-bad/40 bg-bad/10 px-3 py-2.5 text-xs text-bad">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-ink-2">
                 Email or handle
@@ -97,7 +97,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-[#a3b1ff] disabled:opacity-50"
+              className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               {loading ? "Signing in..." : "Sign in"}
             </button>
@@ -106,15 +106,13 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-xs text-ink-2">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="text-accent hover:underline">
-              Create a free developer account
+              Create an account
             </Link>
           </p>
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-6xl text-center font-mono text-xs text-ink-2">
-        AES-256-GCM Envelope Encryption · Immutable Revision History
-      </div>
+      <div />
     </div>
   );
 }

@@ -333,7 +333,7 @@ function DashboardLayoutInner({
             </button>
             <Link
               href="/dashboard/projects/new"
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-bg transition-colors hover:bg-[#a3b1ff]"
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
             >
               + New project
             </Link>
@@ -348,11 +348,11 @@ function DashboardLayoutInner({
       {/* Command Palette (Cmd/Ctrl + K) */}
       {cmdOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-24"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-ink/35 px-4 pt-24 backdrop-blur-[2px]"
           onClick={() => setCmdOpen(false)}
         >
           <div
-            className="w-full max-w-lg overflow-hidden rounded-lg border border-line bg-bg-2 shadow-2xl"
+            className="w-full max-w-lg overflow-hidden rounded-lg border border-line bg-bg shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="border-b border-line p-3">

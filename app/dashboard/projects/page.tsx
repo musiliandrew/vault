@@ -33,7 +33,7 @@ export default function ProjectsListPage() {
         </div>
         <Link
           href="/dashboard/projects/new"
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-bg transition-colors hover:bg-accent-hover"
         >
           + New project
         </Link>
@@ -45,7 +45,7 @@ export default function ProjectsListPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter projects by name or description..."
-          className="w-full max-w-md rounded-md border border-line bg-bg-2 px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2 focus:border-accent focus:outline-none"
+          className="w-full max-w-md rounded-md border border-line bg-bg px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-2 focus:border-accent focus:outline-none"
         />
       </div>
 

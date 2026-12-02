@@ -84,12 +84,12 @@ export default function TokensAndMachinesPage() {
               onClick={() => {
                 navigator.clipboard.writeText(newlyCreatedToken);
               }}
-              className="rounded bg-ok px-2.5 py-1 text-bg"
+              className="rounded bg-ok px-2.5 py-1 text-bg transition-opacity hover:opacity-90"
             >
               Copy token
             </button>
           </div>
-          <code className="mt-2 block break-all rounded bg-bg p-2.5 text-ink">
+          <code className="mt-2 block break-all rounded border border-ok/30 bg-bg p-2.5 text-ink">
             {newlyCreatedToken}
           </code>
         </div>
@@ -159,7 +159,7 @@ export default function TokensAndMachinesPage() {
         </div>
         <button
           type="submit"
-          className="rounded-md bg-accent px-4 py-2 font-mono text-xs font-medium text-bg hover:bg-[#a3b1ff]"
+          className="rounded-md bg-accent px-4 py-2 font-mono text-xs font-medium text-bg transition-colors hover:bg-accent-hover"
         >
           + Generate Token
         </button>

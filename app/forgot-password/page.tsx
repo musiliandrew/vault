@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       <div className="mx-auto w-full max-w-md">
-        <div className="rounded-lg border border-line bg-bg-2 p-6 sm:p-8">
+        <div className="rounded-lg border border-line bg-bg-2 p-6 shadow-sm sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight">
             Reset your password
           </h1>
@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
               </div>
               <Link
                 href="/login"
-                className="inline-block w-full rounded-md bg-accent px-4 py-2.5 text-center text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+                className="inline-block w-full rounded-md bg-accent px-4 py-2.5 text-center text-sm font-medium text-bg hover:bg-accent-hover"
               >
                 Sign in with new password →
               </Link>
@@ -102,7 +102,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-[#a3b1ff] disabled:opacity-50"
+                className="w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-accent-hover disabled:opacity-50"
               >
                 {loading ? "Updating password..." : "Update password"}
               </button>

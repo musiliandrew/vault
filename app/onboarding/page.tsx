@@ -98,7 +98,7 @@ export default function OnboardingPage() {
           ))}
         </div>
 
-        <div className="rounded-lg border border-line bg-bg-2 p-6 sm:p-8">
+        <div className="rounded-lg border border-line bg-bg-2 p-6 shadow-sm sm:p-8">
           {step === 1 && (
             <div>
               <span className="font-mono text-xs text-accent">
@@ -131,7 +131,7 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+                className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg hover:bg-accent-hover"
               >
                 Begin setup →
               </button>
@@ -193,7 +193,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(3)}
-                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-accent-hover"
                 >
                   Continue →
                 </button>
@@ -277,7 +277,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(4)}
-                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-accent-hover"
                 >
                   Continue →
                 </button>
@@ -358,7 +358,7 @@ export default function OnboardingPage() {
                   type="button"
                   disabled={loading}
                   onClick={handleFinishSetup}
-                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-[#a3b1ff] disabled:opacity-50"
+                  className="rounded-md bg-accent px-5 py-2 text-sm font-medium text-bg hover:bg-accent-hover disabled:opacity-50"
                 >
                   {loading ? "Encrypting vault..." : "Create project & vault →"}
                 </button>
@@ -401,7 +401,7 @@ export default function OnboardingPage() {
                         : "/dashboard"
                     )
                   }
-                  className="flex-1 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg hover:bg-[#a3b1ff]"
+                  className="flex-1 rounded-md bg-accent px-4 py-2.5 text-sm font-medium text-bg hover:bg-accent-hover"
                 >
                   Open project in dashboard →
                 </button>

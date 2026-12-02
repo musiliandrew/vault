@@ -12,7 +12,7 @@ export default function BillingPage() {
         </p>
       </div>
 
-      <div className="rounded-lg border border-accent/50 bg-surface p-6">
+      <div className="rounded-lg border border-accent/40 bg-bg-2 p-6 shadow-[0_12px_32px_-16px_rgba(79,70,229,0.14)]">
         <div className="flex items-center justify-between">
           <div>
             <span className="rounded bg-accent/15 px-2 py-0.5 font-mono text-xs text-accent">
